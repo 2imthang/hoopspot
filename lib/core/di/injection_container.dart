@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import '../../features/admin/di/admin_injection.dart';
+import '../../features/assistant/di/assistant_injection.dart';
 import '../../features/auth/di/auth_injection.dart';
 import '../../features/booking/di/booking_injection.dart';
 import '../../features/court/di/court_injection.dart';
@@ -43,4 +44,5 @@ Future<void> initDependencies() async {
   initBookingDependencies();
   initPaymentDependencies();
   initNotificationDependencies();
+  initAssistantDependencies();
 }

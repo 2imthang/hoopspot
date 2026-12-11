@@ -15,18 +15,24 @@
  * - POST /rain-cancel — TASK-026: Owner đánh dấu hủy do mưa (chỉ sân ngoài
  *   trời, hoàn 100% bất kể thời điểm) — dùng lại chung logic gọi VNPay
  *   Refund với /refund, khác nhau ở điều kiện được phép hủy.
+ * - POST /assistant-chat — Trợ lý ảo (Google Gemini API + Function Calling):
+ *   tìm/gợi ý sân bằng ngôn ngữ tự nhiên, đề xuất khung giờ để người dùng
+ *   tự xác nhận trong app (xem ghi chú đầy đủ trong handlers/assistant-chat.ts).
  *
- * Secrets (vnp_TmnCode/vnp_HashSecret, Firebase service account) đến từ
- * `.dev.vars` khi chạy local, và từ `wrangler secret put` khi deploy thật —
- * không commit lên git.
+ * Secrets (vnp_TmnCode/vnp_HashSecret, Firebase service account, Gemini API
+ * key) đến từ `.dev.vars` khi chạy local, và từ `wrangler secret put` khi
+ * deploy thật — không commit lên git.
  */
 
 interface Env {
 	VNP_TMN_CODE: string;
 	VNP_HASH_SECRET: string;
 	FIREBASE_SERVICE_ACCOUNT_JSON: string;
+	GEMINI_API_KEY: string;
+	GEMINI_MODEL?: string;
 }
 
+import { handleAssistantChat } from './handlers/assistant-chat';
 import { handleCreatePaymentUrl } from './handlers/create-payment-url';
 import { handleRainCancel } from './handlers/rain-cancel';
 import { handleRefund } from './handlers/refund';
@@ -57,6 +63,10 @@ export default {
 
 		if (request.method === 'POST' && url.pathname === '/rain-cancel') {
 			return handleRainCancel(request, env);
+		}
+
+		if (request.method === 'POST' && url.pathname === '/assistant-chat') {
+			return handleAssistantChat(request, env);
 		}
 
 		return new Response('Not found', { status: 404 });

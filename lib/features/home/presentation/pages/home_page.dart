@@ -7,6 +7,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../admin/presentation/pages/owner_approval_page.dart';
+import '../../../assistant/presentation/pages/assistant_chat_page.dart';
 import '../../../admin/presentation/pages/transactions_page.dart';
 import '../../../admin/presentation/pages/user_court_management_page.dart';
 import '../../../auth/domain/entities/user_entity.dart';
@@ -148,6 +149,19 @@ class _HomeViewState extends State<_HomeView> {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(child: _buildBody(context)),
+      // Admin không bao giờ đặt sân (per spec) nên không cần Trợ lý ảo tìm
+      // sân — chỉ hiện FAB cho User/Owner. Dùng FAB thay vì thêm 1 tab nữa
+      // để tránh lặp lại đúng lỗi nhãn-tab-xuống-2-dòng đã gặp và sửa ở
+      // Owner (7 tab đã là nhiều nhất, thêm tab thứ 8 sẽ tràn lại).
+      floatingActionButton: _isAdmin
+          ? null
+          : FloatingActionButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AssistantChatPage()),
+              ),
+              tooltip: 'Trợ lý ảo',
+              child: const Icon(Icons.smart_toy_outlined),
+            ),
       // Owner có 7 tab (nhiều nhất trong app) — cỡ chữ nhãn mặc định của
       // NavigationBar khiến 1-2 nhãn dài ("Sân của tôi", "Thông báo") tự
       // xuống 2 dòng trong khi các nhãn khác vẫn 1 dòng, làm icon lệch cao

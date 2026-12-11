@@ -17,6 +17,11 @@ type FirestoreValue =
 	| { arrayValue: { values: FirestoreValue[] } }
 	| { nullValue: null };
 
+interface FirestoreDoc {
+	id: string;
+	fields: Record<string, unknown>;
+}
+
 export function docName(projectId: string, path: string): string {
 	return `projects/${projectId}/databases/(default)/documents/${path}`;
 }
@@ -48,6 +53,19 @@ function decodeValue(value: Record<string, unknown>): unknown {
 	if ('arrayValue' in value) {
 		const arr = value.arrayValue as { values?: Record<string, unknown>[] };
 		return (arr.values ?? []).map(decodeValue);
+	}
+	// `courts/{courtId}.weeklySchedule` là 1 map lồng nhau (mon/tue/.../sun ->
+	// {isOpen, openTime, closeTime}) — cần đệ quy để Trợ lý ảo
+	// (assistant-chat.ts) đọc được giờ mở/đóng cửa thật của sân.
+	if ('mapValue' in value) {
+		const map = value.mapValue as { fields?: Record<string, Record<string, unknown>> };
+		return decodeFields(map.fields);
+	}
+	// `courts/{courtId}.location` lưu bằng GeoPoint — đọc ra lat/lng thường để
+	// dùng tiếp, không cần giữ nguyên kiểu geoPoint trong worker.
+	if ('geoPointValue' in value) {
+		const point = value.geoPointValue as { latitude?: number; longitude?: number };
+		return { latitude: point.latitude ?? 0, longitude: point.longitude ?? 0 };
 	}
 	if ('nullValue' in value) return null;
 	return undefined;
@@ -93,4 +111,59 @@ export async function commitWrites(projectId: string, accessToken: string, write
 		body: JSON.stringify({ writes }),
 	});
 	if (!res.ok) throw new Error(`Firestore commit thất bại: ${res.status} ${await res.text()}`);
+}
+
+/** 1 điều kiện `WHERE field == value` đơn giản — đủ dùng cho các truy vấn
+ * của Trợ lý ảo (vd `isHidden == false`, `courtId == ... AND date == ...`).
+ * Firestore REST API cần đúng loại Value (stringValue/booleanValue/...),
+ * encodeValue() ở trên lo việc đó. */
+export interface EqualityFilter {
+	field: string;
+	value: string | number | boolean;
+}
+
+/** Đọc toàn bộ document khớp [filters] trong 1 collection — dùng
+ * `:runQuery` của Firestore REST API thay cho SDK (worker không chạy được
+ * SDK Node của Firebase). Trả về id + field đã decode sẵn, bỏ qua document
+ * rỗng (runQuery trả 1 dòng rỗng ở cuối stream). */
+export async function runQuery(
+	projectId: string,
+	accessToken: string,
+	collectionId: string,
+	filters: EqualityFilter[] = [],
+): Promise<FirestoreDoc[]> {
+	const fieldFilters = filters.map((f) => ({
+		fieldFilter: {
+			field: { fieldPath: f.field },
+			op: 'EQUAL',
+			value: encodeValue(f.value),
+		},
+	}));
+
+	const where =
+		fieldFilters.length === 0
+			? undefined
+			: fieldFilters.length === 1
+				? fieldFilters[0]
+				: { compositeFilter: { op: 'AND', filters: fieldFilters } };
+
+	const res = await fetch(`${FIRESTORE_BASE}/projects/${projectId}/databases/(default)/documents:runQuery`, {
+		method: 'POST',
+		headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			structuredQuery: {
+				from: [{ collectionId }],
+				...(where ? { where } : {}),
+			},
+		}),
+	});
+	if (!res.ok) throw new Error(`Firestore runQuery thất bại: ${res.status} ${await res.text()}`);
+
+	const rows = (await res.json()) as { document?: { name: string; fields?: Record<string, Record<string, unknown>> } }[];
+	return rows
+		.filter((row) => row.document)
+		.map((row) => {
+			const doc = row.document!;
+			return { id: doc.name.split('/').pop()!, fields: decodeFields(doc.fields) };
+		});
 }
