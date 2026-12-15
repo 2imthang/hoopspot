@@ -14,6 +14,7 @@ import '../../../favorite/presentation/widgets/favorite_button.dart';
 import '../../../review/domain/entities/review_entity.dart';
 import '../../domain/entities/court_entity.dart';
 import '../bloc/court_detail_cubit.dart';
+import '../widgets/court_info_section.dart';
 
 class CourtDetailPage extends StatelessWidget {
   final String courtId;
@@ -141,7 +142,7 @@ class _CourtDetailBody extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          '${formatVnd(court.pricePerSlot)}/giờ',
+                          '${formatVnd(court.pricePerSlot)}/ca',
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: theme.colorScheme.primary,
                             fontWeight: FontWeight.bold,
@@ -163,6 +164,8 @@ class _CourtDetailBody extends StatelessWidget {
                             .toList(),
                       ),
                     ],
+                    const SizedBox(height: 20),
+                    CourtInfoSection(court: court),
                     const SizedBox(height: 20),
                     Text(
                       'Đánh giá',
@@ -521,7 +524,7 @@ class _BottomBookBar extends StatelessWidget {
                 children: [
                   Text('Giá', style: theme.textTheme.bodySmall),
                   Text(
-                    '${formatVnd(pricePerSlot)}/giờ',
+                    '${formatVnd(pricePerSlot)}/ca (2 giờ)',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),

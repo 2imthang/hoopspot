@@ -15,6 +15,10 @@ class SearchState extends Equatable {
   final Set<String> selectedAmenities;
   final SearchFilterPanel activePanel;
 
+  /// GPS gần nhất (`null` = chưa có) và bán kính lọc (`null` = không lọc).
+  final LatLngPoint? position;
+  final double? maxDistanceKm;
+
   const SearchState({
     required this.loading,
     required this.errorMessage,
@@ -26,6 +30,8 @@ class SearchState extends Equatable {
     required this.availableAmenities,
     required this.selectedAmenities,
     required this.activePanel,
+    this.position,
+    this.maxDistanceKm,
   });
 
   factory SearchState.initial(String query) => SearchState(
@@ -41,8 +47,7 @@ class SearchState extends Equatable {
     activePanel: SearchFilterPanel.none,
   );
 
-  /// Distance filtering isn't real yet (no GPS, see TASK-013 notes) so only
-  /// text query, price range, and amenities actually narrow this list.
+  /// Lọc theo từ khóa, khoảng giá, tiện ích và bán kính (khi đã có GPS).
   List<CourtEntity> get filteredCourts {
     final q = query.trim().toLowerCase();
     return allCourts.where((court) {
@@ -56,7 +61,13 @@ class SearchState extends Equatable {
       final matchesAmenities =
           selectedAmenities.isEmpty ||
           selectedAmenities.every(court.amenities.contains);
-      return matchesQuery && matchesPrice && matchesAmenities;
+      final pos = position;
+      final limit = maxDistanceKm;
+      final matchesDistance =
+          pos == null ||
+          limit == null ||
+          UserPosition.distanceKm(pos, (latitude: court.latitude, longitude: court.longitude)) <= limit;
+      return matchesQuery && matchesPrice && matchesAmenities && matchesDistance;
     }).toList();
   }
 
@@ -67,6 +78,9 @@ class SearchState extends Equatable {
     RangeValues? priceRange,
     Set<String>? selectedAmenities,
     SearchFilterPanel? activePanel,
+    LatLngPoint? position,
+    double? maxDistanceKm,
+    bool clearMaxDistance = false,
   }) {
     return SearchState(
       loading: loading ?? this.loading,
@@ -79,6 +93,8 @@ class SearchState extends Equatable {
       availableAmenities: availableAmenities,
       selectedAmenities: selectedAmenities ?? this.selectedAmenities,
       activePanel: activePanel ?? this.activePanel,
+      position: position ?? this.position,
+      maxDistanceKm: clearMaxDistance ? null : (maxDistanceKm ?? this.maxDistanceKm),
     );
   }
 
@@ -94,5 +110,7 @@ class SearchState extends Equatable {
     availableAmenities,
     selectedAmenities,
     activePanel,
+    position,
+    maxDistanceKm,
   ];
 }

@@ -20,6 +20,7 @@ class CourtRepositoryImpl implements CourtRepository {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   }) async {
     try {
@@ -31,6 +32,7 @@ class CourtRepositoryImpl implements CourtRepository {
         imageUrls: imageUrls,
         pricePerSlot: pricePerSlot,
         amenities: amenities,
+        phone: phone,
         isOutdoor: isOutdoor,
       );
       return Right(court);
@@ -51,6 +53,7 @@ class CourtRepositoryImpl implements CourtRepository {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   }) async {
     try {
@@ -63,6 +66,7 @@ class CourtRepositoryImpl implements CourtRepository {
         imageUrls: imageUrls,
         pricePerSlot: pricePerSlot,
         amenities: amenities,
+        phone: phone,
         isOutdoor: isOutdoor,
       );
       return Right(court);

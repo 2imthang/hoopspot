@@ -53,6 +53,7 @@ class OwnerCourtsCubit extends Cubit<OwnerCourtsState> {
         imageUrls: court.imageUrls,
         pricePerSlot: court.pricePerSlot,
         amenities: court.amenities,
+        phone: court.phone,
         isOutdoor: !court.isOutdoor,
       ),
     );

@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:geolocator/geolocator.dart';
 import '../error/failures.dart';
 import 'geocoding_service.dart';
+import 'user_position.dart';
 
 typedef DeviceLocation = ({double latitude, double longitude, String label});
 
@@ -14,8 +15,9 @@ abstract class LocationService {
 
 class DeviceLocationService implements LocationService {
   final GeocodingService geocodingService;
+  final UserPosition userPosition;
 
-  const DeviceLocationService(this.geocodingService);
+  const DeviceLocationService(this.geocodingService, this.userPosition);
 
   @override
   Future<Either<Failure, DeviceLocation>> getCurrentLocation() async {
@@ -32,9 +34,11 @@ class DeviceLocationService implements LocationService {
       return const Left(ServerFailure('Chưa cấp quyền vị trí cho HoopSpot'));
     }
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
-    );
+    final position = await _readPosition();
+    if (position == null) {
+      return const Left(ServerFailure('Không lấy được vị trí hiện tại, thử lại sau'));
+    }
+    userPosition.value = (latitude: position.latitude, longitude: position.longitude);
     final reverseResult = await geocodingService.reverse(
       latitude: position.latitude,
       longitude: position.longitude,
@@ -42,5 +46,20 @@ class DeviceLocationService implements LocationService {
     return reverseResult.map(
       (label) => (latitude: position.latitude, longitude: position.longitude, label: label),
     );
+  }
+
+  /// Chờ GPS tối đa 10 giây; quá hạn thì dùng vị trí đã biết gần nhất của
+  /// máy — tránh treo vô hạn khi thiết bị chưa có tín hiệu mới.
+  Future<Position?> _readPosition() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+    } catch (_) {
+      return Geolocator.getLastKnownPosition();
+    }
   }
 }

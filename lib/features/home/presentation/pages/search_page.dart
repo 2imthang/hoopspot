@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/services/location_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
@@ -260,7 +261,7 @@ class _PricePanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Khoảng giá (đ/giờ)',
+                  'Khoảng giá (đ/ca 2 giờ)',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 RangeSlider(
@@ -291,17 +292,45 @@ class _PricePanel extends StatelessWidget {
 class _DistancePanel extends StatelessWidget {
   const _DistancePanel();
 
+  static const _options = <double?>[null, 2, 5, 10];
+
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          'Lọc theo khoảng cách cần bật định vị GPS — sẽ hỗ trợ khi tích hợp Google Maps.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      ),
+    return BlocBuilder<SearchCubit, SearchState>(
+      buildWhen: (a, b) => a.position != b.position || a.maxDistanceKm != b.maxDistanceKm,
+      builder: (context, state) {
+        if (state.position == null) {
+          return Card(
+            margin: const EdgeInsets.only(top: 12),
+            child: ListTile(
+              leading: const Icon(Icons.location_off_outlined),
+              title: const Text('Chưa lấy được vị trí của bạn'),
+              subtitle: const Text('Bật định vị (GPS) rồi bấm thử lại'),
+              trailing: TextButton(
+                onPressed: () => sl<LocationService>().getCurrentLocation(),
+                child: const Text('Thử lại'),
+              ),
+            ),
+          );
+        }
+        return Card(
+          margin: const EdgeInsets.only(top: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final km in _options)
+                  ChoiceChip(
+                    label: Text(km == null ? 'Tất cả' : 'Dưới ${km.toInt()} km'),
+                    selected: state.maxDistanceKm == km,
+                    onSelected: (_) => context.read<SearchCubit>().setMaxDistance(km),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/phone_validator.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/google_auth_result.dart';
@@ -46,14 +47,6 @@ class _CompleteGoogleProfileViewState
   void dispose() {
     _phoneController.dispose();
     super.dispose();
-  }
-
-  String? _validatePhone(String? value) {
-    final digitsOnly = value?.replaceAll(' ', '') ?? '';
-    if (!RegExp(r'^0\d{9}$').hasMatch(digitsOnly)) {
-      return 'Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0)';
-    }
-    return null;
   }
 
   void _submit() {
@@ -138,7 +131,7 @@ class _CompleteGoogleProfileViewState
           hint: '090 123 4567',
           controller: _phoneController,
           keyboardType: TextInputType.phone,
-          validator: _validatePhone,
+          validator: validatePhone,
         ),
         const SizedBox(height: 32),
         SizedBox(

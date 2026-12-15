@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/constants/layout_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -91,7 +92,7 @@ class _OwnerCourtsView extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: () => context.read<OwnerCourtsCubit>().load(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, LayoutConstants.fabClearance),
         children: [
           if (loaded.courts.isEmpty)
             const Padding(
@@ -231,7 +232,7 @@ class _OwnerCourtCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${formatVnd(court.pricePerSlot)}/giờ · $hoursText',
+            '${formatVnd(court.pricePerSlot)}/ca · $hoursText',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

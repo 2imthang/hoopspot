@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../../../payment/presentation/pages/payment_page.dart';
+import '../../domain/entities/booking_entity.dart';
+import '../widgets/hold_countdown_banner.dart';
 
 /// TASK-024 — chặn giữa lúc giữ slot xong (TASK-018) và màn Thanh toán
 /// (TASK-023): user phải đọc chính sách hủy/hoàn tiền + thời gian giữ slot,
@@ -28,6 +30,12 @@ class TermsConfirmationPage extends StatefulWidget {
 
 class _TermsConfirmationPageState extends State<TermsConfirmationPage> {
   bool _agreed = false;
+  bool _expired = false;
+
+  /// Booking vừa được tạo ngay trước khi mở màn này (BookingSlotsPage), nên
+  /// tính hạn giữ chỗ từ lúc mở màn — lệch tối đa vài giây so với
+  /// `expiresAt` thật trong Firestore, đủ chính xác để hiển thị.
+  late final DateTime _holdDeadline = DateTime.now().add(bookingHoldDuration);
 
   void _continue() {
     Navigator.of(context).pushReplacement(
@@ -53,6 +61,11 @@ class _TermsConfirmationPageState extends State<TermsConfirmationPage> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  HoldCountdownBanner(
+                    deadline: _holdDeadline,
+                    onExpired: () => setState(() => _expired = true),
+                  ),
+                  const SizedBox(height: 16),
                   _BookingSummaryCard(
                     court: widget.court,
                     date: widget.date,
@@ -67,7 +80,7 @@ class _TermsConfirmationPageState extends State<TermsConfirmationPage> {
             _BottomAgreeBar(
               agreed: _agreed,
               onChanged: (value) => setState(() => _agreed = value ?? false),
-              onContinue: _agreed ? _continue : null,
+              onContinue: _agreed && !_expired ? _continue : null,
             ),
           ],
         ),

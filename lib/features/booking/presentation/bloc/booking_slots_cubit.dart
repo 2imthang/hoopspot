@@ -70,6 +70,20 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
     return startHour <= now.hour;
   }
 
+  /// Ngày mở màn chọn ca: hôm nay nếu còn ít nhất 1 ca chưa qua giờ, nếu
+  /// không (đã muộn / hôm nay đóng cửa) thì mặc định sang ngày mai — tránh
+  /// mở ra 1 lưới toàn ca xám không bấm được.
+  DateTime firstBookableDate([DateTime? now]) {
+    final today = now ?? DateTime.now();
+    final schedule = court.weeklySchedule[Weekday.values[today.weekday - 1]];
+    if (schedule != null && schedule.isOpen) {
+      final slots = _generateSlots(schedule.openTime, schedule.closeTime);
+      final hasFutureSlot = slots.any((slot) => int.parse(slot.split(':')[0]) > today.hour);
+      if (hasFutureSlot) return today;
+    }
+    return today.add(const Duration(days: 1));
+  }
+
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 

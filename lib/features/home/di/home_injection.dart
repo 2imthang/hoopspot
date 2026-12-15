@@ -4,5 +4,5 @@ import '../presentation/bloc/search_cubit.dart';
 
 void initHomeDependencies() {
   sl.registerFactory(() => HomeCubit(getVisibleCourtsUseCase: sl()));
-  sl.registerFactory(() => SearchCubit(getVisibleCourtsUseCase: sl()));
+  sl.registerFactory(() => SearchCubit(getVisibleCourtsUseCase: sl(), userPosition: sl()));
 }

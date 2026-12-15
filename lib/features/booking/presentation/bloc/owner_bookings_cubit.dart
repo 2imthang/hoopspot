@@ -4,13 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/utils/vn_time.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../../../court/domain/usecases/get_court_by_id_usecase.dart';
+import '../../domain/entities/booking_display_status.dart';
 import '../../domain/entities/booking_entity.dart';
+import '../../domain/entities/owner_revenue_stats.dart';
 import '../../domain/usecases/rain_cancel_booking_usecase.dart';
 import '../../domain/usecases/watch_owner_bookings_usecase.dart';
 
 part 'owner_bookings_state.dart';
 
-enum OwnerBookingsFilter { all, pendingPayment, confirmed, cancelled }
+enum OwnerBookingsFilter { all, upcoming, awaitingPayment, played, cancelled }
 
 /// TASK-032 — tab "Đặt sân của khách" (chỉ Owner). Chỉ hiển thị trạng thái
 /// booking, KHÔNG cho Owner tự xác nhận/từ chối thanh toán — mockup gốc có
@@ -26,6 +28,7 @@ class OwnerBookingsCubit extends Cubit<OwnerBookingsState> {
   final Map<String, CourtEntity> _courts = {};
   List<BookingEntity> _allBookings = const [];
   OwnerBookingsFilter _filter = OwnerBookingsFilter.all;
+  String? _courtId;
 
   OwnerBookingsCubit({
     required this.ownerId,
@@ -70,6 +73,12 @@ class OwnerBookingsCubit extends Cubit<OwnerBookingsState> {
     _emit();
   }
 
+  /// `null` = tất cả sân.
+  void setCourt(String? courtId) {
+    _courtId = courtId;
+    _emit();
+  }
+
   Future<void> rainCancel(String bookingId) async {
     final current = state;
     if (current is! OwnerBookingsLoaded) return;
@@ -99,7 +108,10 @@ class OwnerBookingsCubit extends Cubit<OwnerBookingsState> {
 
   void _emit() {
     final previous = state is OwnerBookingsLoaded ? state as OwnerBookingsLoaded : null;
-    final items = _allBookings
+    final byCourt = _allBookings
+        .where((b) => _courtId == null || b.courtId == _courtId)
+        .toList();
+    final items = byCourt
         .where(_matchesFilter)
         .map(
           (booking) => OwnerBookingsItem(
@@ -113,21 +125,35 @@ class OwnerBookingsCubit extends Cubit<OwnerBookingsState> {
       OwnerBookingsLoaded(
         items: items,
         filter: _filter,
+        courtId: _courtId,
+        courtNames: {for (final c in _courts.values) c.id: c.name},
+        stats: OwnerRevenueStats.compute(
+          byCourt,
+          monthKey: OwnerRevenueStats.currentMonthKey(),
+        ),
         busyBookingId: previous?.busyBookingId,
       ),
     );
   }
 
+  /// Đơn quá 10 phút chưa thanh toán bị ẩn ở mọi bộ lọc — slot đã nhả, Chủ
+  /// sân không cần làm gì với chúng (và cũng không có quyền duyệt/từ chối,
+  /// xem doc comment class).
   bool _matchesFilter(BookingEntity booking) {
+    final status = booking.displayStatus();
+    if (status == BookingDisplayStatus.expired) return false;
     switch (_filter) {
       case OwnerBookingsFilter.all:
         return true;
-      case OwnerBookingsFilter.pendingPayment:
-        return booking.status == BookingStatus.pendingPayment;
-      case OwnerBookingsFilter.confirmed:
-        return booking.status == BookingStatus.confirmed;
+      case OwnerBookingsFilter.upcoming:
+        return status == BookingDisplayStatus.confirmed;
+      case OwnerBookingsFilter.awaitingPayment:
+        return status == BookingDisplayStatus.awaitingPayment;
+      case OwnerBookingsFilter.played:
+        return status == BookingDisplayStatus.completed;
       case OwnerBookingsFilter.cancelled:
-        return booking.status == BookingStatus.cancelled;
+        return status == BookingDisplayStatus.cancelled ||
+            status == BookingDisplayStatus.refunded;
     }
   }
 

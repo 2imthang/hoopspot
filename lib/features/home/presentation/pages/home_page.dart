@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/constants/layout_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/services/location_service.dart';
+import '../../../../core/services/user_position.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
@@ -16,6 +18,7 @@ import '../../../auth/presentation/pages/login_page.dart';
 import '../../../auth/presentation/pages/profile_page.dart';
 import '../../../booking/presentation/pages/booking_history_page.dart';
 import '../../../booking/presentation/pages/owner_bookings_page.dart';
+import '../../../court/domain/entities/court_entity.dart';
 import '../../../court/presentation/pages/court_detail_page.dart';
 import '../../../court/presentation/pages/owner_courts_page.dart';
 import '../../../favorite/presentation/bloc/favorite_cubit.dart';
@@ -52,9 +55,9 @@ class _HomeView extends StatefulWidget {
 class _HomeViewState extends State<_HomeView> {
   int _selectedIndex = 0;
 
-  // Text tĩnh mặc định trước khi đọc được GPS thật (hoặc nếu bị từ chối
-  // quyền/không có định vị) — giữ trải nghiệm không bị trống rỗng.
-  String _locationLabel = 'Quận 1, TP.HCM';
+  // Hiện trong lúc chờ GPS; lỗi/từ chối quyền thì đổi sang câu báo rõ ràng
+  // thay vì 1 địa chỉ mặc định không đúng với người dùng.
+  String _locationLabel = 'Đang xác định vị trí…';
 
   @override
   void initState() {
@@ -65,7 +68,12 @@ class _HomeViewState extends State<_HomeView> {
   Future<void> _loadLocation() async {
     final result = await sl<LocationService>().getCurrentLocation();
     if (!mounted) return;
-    result.fold((_) {}, (location) => setState(() => _locationLabel = location.label));
+    setState(() {
+      _locationLabel = result.fold(
+        (_) => 'Chưa rõ vị trí',
+        (location) => location.label,
+      );
+    });
   }
 
   /// Owner thấy thêm tab "Sân của tôi" — vẫn dùng chung `HomePage`, không
@@ -121,9 +129,9 @@ class _HomeViewState extends State<_HomeView> {
   }
 
   void _openSearch(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SearchPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const SearchPage()));
   }
 
   void _openCourtDetail(BuildContext context, String courtId) {
@@ -218,7 +226,10 @@ class _HomeViewState extends State<_HomeView> {
       case 'Thông báo':
         return const NotificationsPage();
       case 'Cá nhân':
-        return ProfilePage(user: widget.user, onSignOut: () => _signOut(context));
+        return ProfilePage(
+          user: widget.user,
+          onSignOut: () => _signOut(context),
+        );
       default:
         return _buildComingSoonTab(context, label);
     }
@@ -238,15 +249,13 @@ class _HomeViewState extends State<_HomeView> {
       onRefresh: () => context.read<HomeCubit>().loadCourts(),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, LayoutConstants.fabClearance),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildLocationRow(context),
             const SizedBox(height: 16),
             _buildSearchRow(context),
-            const SizedBox(height: 16),
-            _buildPromoBanner(context),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -277,31 +286,43 @@ class _HomeViewState extends State<_HomeView> {
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'VỊ TRÍ HIỆN TẠI',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      _locationLabel,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          // Bấm để đọc lại GPS (VD vừa bật định vị / vừa di chuyển).
+          child: InkWell(
+            onTap: () {
+              setState(() => _locationLabel = 'Đang xác định vị trí…');
+              _loadLocation();
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'VỊ TRÍ HIỆN TẠI',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const Icon(Icons.expand_more),
-                ],
-              ),
-            ],
+                ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _locationLabel,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.my_location,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         CircleAvatar(
@@ -361,37 +382,6 @@ class _HomeViewState extends State<_HomeView> {
     );
   }
 
-  Widget _buildPromoBanner(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Giảm 20% khung giờ sáng',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.onPrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Áp dụng cuối tuần này · Mã HOOP20',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onPrimary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildCourtsList() {
     return BlocBuilder<HomeCubit, HomeState>(
       builder: (context, state) {
@@ -420,15 +410,29 @@ class _HomeViewState extends State<_HomeView> {
           );
         }
         final courts = (state as HomeLoaded).courts;
-        return Column(
-          children: courts
-              .map(
-                (court) => CourtCard(
-                  court: court,
-                  onTap: () => _openCourtDetail(context, court.id),
-                ),
-              )
-              .toList(),
+        // "Sân gần bạn": có GPS thì xếp sân gần nhất lên đầu.
+        return ValueListenableBuilder<LatLngPoint?>(
+          valueListenable: sl<UserPosition>(),
+          builder: (context, position, _) {
+            final sorted = [...courts];
+            if (position != null) {
+              double d(CourtEntity c) => UserPosition.distanceKm(position, (
+                latitude: c.latitude,
+                longitude: c.longitude,
+              ));
+              sorted.sort((a, b) => d(a).compareTo(d(b)));
+            }
+            return Column(
+              children: sorted
+                  .map(
+                    (court) => CourtCard(
+                      court: court,
+                      onTap: () => _openCourtDetail(context, court.id),
+                    ),
+                  )
+                  .toList(),
+            );
+          },
         );
       },
     );

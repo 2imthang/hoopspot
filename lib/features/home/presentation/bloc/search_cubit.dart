@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/services/user_position.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../../../court/domain/usecases/get_visible_courts_usecase.dart';
@@ -10,11 +11,21 @@ part 'search_state.dart';
 
 class SearchCubit extends Cubit<SearchState> {
   final GetVisibleCourtsUseCase getVisibleCourtsUseCase;
+  final UserPosition userPosition;
 
   Timer? _debounce;
 
-  SearchCubit({required this.getVisibleCourtsUseCase})
-    : super(SearchState.initial(''));
+  SearchCubit({required this.getVisibleCourtsUseCase, required this.userPosition})
+    : super(SearchState.initial('').copyWith(position: userPosition.value)) {
+    userPosition.addListener(_onPositionChanged);
+  }
+
+  void _onPositionChanged() => emit(state.copyWith(position: userPosition.value));
+
+  /// `null` = không giới hạn khoảng cách.
+  void setMaxDistance(double? km) {
+    emit(state.copyWith(maxDistanceKm: km, clearMaxDistance: km == null));
+  }
 
   Future<void> load() async {
     emit(state.copyWith(loading: true));
@@ -46,6 +57,7 @@ class SearchCubit extends Cubit<SearchState> {
             availableAmenities: amenities.toList()..sort(),
             selectedAmenities: const {},
             activePanel: SearchFilterPanel.none,
+            position: userPosition.value,
           ),
         );
       },
@@ -87,6 +99,7 @@ class SearchCubit extends Cubit<SearchState> {
 
   @override
   Future<void> close() {
+    userPosition.removeListener(_onPositionChanged);
     _debounce?.cancel();
     return super.close();
   }

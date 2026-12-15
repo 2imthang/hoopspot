@@ -43,7 +43,9 @@ class TransactionsCubit extends Cubit<TransactionsState> {
             .toSet()
             .difference(_courts.keys.toSet());
         for (final courtId in missingCourtIds) {
-          final courtResult = await getCourtByIdUseCase(GetCourtByIdParams(courtId));
+          final courtResult = await getCourtByIdUseCase(
+            GetCourtByIdParams(courtId),
+          );
           courtResult.fold((_) {}, (court) => _courts[courtId] = court);
         }
 
@@ -80,7 +82,33 @@ class TransactionsCubit extends Cubit<TransactionsState> {
               item.booking.userName.toLowerCase().contains(query),
         )
         .toList();
-    emit(TransactionsLoaded(items: items, filter: _filter, query: _query));
+    emit(
+      TransactionsLoaded(
+        items: items,
+        filter: _filter,
+        query: _query,
+        totals: _totals(),
+      ),
+    );
+  }
+
+  TransactionTotals _totals() {
+    var collected = 0;
+    var refunded = 0;
+    for (final booking in _allBookings) {
+      // "Thất bại" = VNPay báo thanh toán lỗi, chưa từng thu tiền → bỏ qua.
+      // Đã hoàn tiền vẫn tính vào "Đã thu" (tiền đã vào rồi mới hoàn ra),
+      // đồng thời cộng vào "Đã hoàn".
+      final status = deriveTransactionStatus(booking);
+      if (status == TransactionStatus.failed) continue;
+      collected += booking.pricePerSlot;
+      if (status == TransactionStatus.refunded) refunded += booking.pricePerSlot;
+    }
+    return TransactionTotals(
+      collected: collected,
+      refunded: refunded,
+      count: _allBookings.length,
+    );
   }
 
   bool _matchesFilter(TransactionItem item) {

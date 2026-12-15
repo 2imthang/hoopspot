@@ -217,7 +217,7 @@ class _UserRow extends StatelessWidget {
                 onChanged: busy ? null : (_) => onToggle(),
               ),
               Text(
-                locked ? 'Đã khóa' : 'Mở khóa',
+                locked ? 'Đã khóa' : 'Hoạt động',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: locked ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
                 ),

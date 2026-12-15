@@ -21,6 +21,7 @@ class UpdateCourtUseCase implements UseCase<CourtEntity, UpdateCourtParams> {
       imageUrls: params.imageUrls,
       pricePerSlot: params.pricePerSlot,
       amenities: params.amenities,
+      phone: params.phone,
       isOutdoor: params.isOutdoor,
     );
   }
@@ -35,6 +36,7 @@ class UpdateCourtParams extends Equatable {
   final List<String> imageUrls;
   final int pricePerSlot;
   final List<String> amenities;
+  final String phone;
   final bool isOutdoor;
 
   const UpdateCourtParams({
@@ -46,6 +48,7 @@ class UpdateCourtParams extends Equatable {
     required this.imageUrls,
     required this.pricePerSlot,
     required this.amenities,
+    required this.phone,
     required this.isOutdoor,
   });
 
@@ -59,6 +62,7 @@ class UpdateCourtParams extends Equatable {
     imageUrls,
     pricePerSlot,
     amenities,
+    phone,
     isOutdoor,
   ];
 }

@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/utils/vn_time.dart';
 import '../../../court/domain/usecases/get_court_by_id_usecase.dart';
 import '../../../review/domain/usecases/get_my_reviewed_booking_ids_usecase.dart';
+import '../../domain/entities/booking_display_status.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../../domain/usecases/cancel_booking_usecase.dart';
 import '../../domain/usecases/watch_my_bookings_usecase.dart';
 
 part 'booking_history_state.dart';
 
-enum BookingHistoryFilter { all, upcoming, cancelled }
+enum BookingHistoryFilter { all, upcoming, played, cancelled }
 
 /// TASK-027 — danh sách booking của user + hủy lịch (gọi thật Worker
 /// `/refund` xây ở TASK-025). Không tự cập nhật `status`/`refundStatus` sau
@@ -124,7 +124,7 @@ class BookingHistoryCubit extends Cubit<BookingHistoryState> {
           (booking) => BookingHistoryItem(
             booking: booking,
             courtName: _courtNames[booking.courtId] ?? 'Sân bóng rổ',
-            hasSlotEnded: _hasSlotEnded(booking),
+            hasSlotEnded: booking.hasSlotEnded(),
             hasReviewed: _reviewedBookingIds.contains(booking.id),
           ),
         )
@@ -138,22 +138,24 @@ class BookingHistoryCubit extends Cubit<BookingHistoryState> {
     );
   }
 
+  /// Đơn quá 10 phút chưa thanh toán ([BookingDisplayStatus.expired]) bị
+  /// ẩn ở mọi bộ lọc — slot đã nhả, với người dùng coi như chưa từng đặt,
+  /// giữ lại chỉ làm rối danh sách.
   bool _matchesFilter(BookingEntity booking) {
+    final status = booking.displayStatus();
+    if (status == BookingDisplayStatus.expired) return false;
     switch (_filter) {
       case BookingHistoryFilter.all:
         return true;
       case BookingHistoryFilter.upcoming:
-        return (booking.status == BookingStatus.pendingPayment ||
-                booking.status == BookingStatus.confirmed) &&
-            !_hasSlotEnded(booking);
+        return status == BookingDisplayStatus.awaitingPayment ||
+            status == BookingDisplayStatus.confirmed;
+      case BookingHistoryFilter.played:
+        return status == BookingDisplayStatus.completed;
       case BookingHistoryFilter.cancelled:
-        return booking.status == BookingStatus.cancelled;
+        return status == BookingDisplayStatus.cancelled ||
+            status == BookingDisplayStatus.refunded;
     }
-  }
-
-  bool _hasSlotEnded(BookingEntity booking) {
-    final end = parseSlotEndUtc(booking.date, booking.timeSlot);
-    return !DateTime.now().toUtc().isBefore(end);
   }
 
   @override

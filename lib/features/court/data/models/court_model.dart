@@ -16,6 +16,7 @@ class CourtModel extends CourtEntity {
     required super.imageUrls,
     required super.pricePerSlot,
     required super.amenities,
+    super.phone,
     required super.isOutdoor,
     required super.isHidden,
     required super.weeklySchedule,
@@ -44,6 +45,7 @@ class CourtModel extends CourtEntity {
       imageUrls: List<String>.from(data['imageUrls'] as List),
       pricePerSlot: data['pricePerSlot'] as int,
       amenities: List<String>.from(data['amenities'] as List),
+      phone: data['phone'] as String? ?? '',
       isOutdoor: data['isOutdoor'] as bool,
       isHidden: data['isHidden'] as bool,
       weeklySchedule: {
@@ -73,6 +75,7 @@ class CourtModel extends CourtEntity {
       'imageUrls': imageUrls,
       'pricePerSlot': pricePerSlot,
       'amenities': amenities,
+      'phone': phone,
       'isOutdoor': isOutdoor,
       'isHidden': isHidden,
       'weeklySchedule': encodeWeeklySchedule(weeklySchedule),

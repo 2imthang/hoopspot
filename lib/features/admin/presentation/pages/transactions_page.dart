@@ -8,6 +8,7 @@ import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../booking/domain/entities/booking_entity.dart';
 import '../bloc/transactions_cubit.dart';
+import '../widgets/transaction_widgets.dart';
 
 /// TASK-035 — "Giao dịch" (chỉ Admin), khớp mockup
 /// `docs/screens/transactions list.png`. Xem doc comment
@@ -38,13 +39,16 @@ class _TransactionsView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Text(
             'Giao dịch',
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _SearchBox(
-            onChanged: (value) => context.read<TransactionsCubit>().setQuery(value),
+            onChanged: (value) =>
+                context.read<TransactionsCubit>().setQuery(value),
           ),
         ),
         const SizedBox(height: 8),
@@ -52,9 +56,18 @@ class _TransactionsView extends StatelessWidget {
           buildWhen: (_, state) => state is TransactionsLoaded,
           builder: (context, state) {
             if (state is! TransactionsLoaded) return const SizedBox.shrink();
-            return _FilterRow(
-              selected: state.filter,
-              onSelected: (filter) => context.read<TransactionsCubit>().setFilter(filter),
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TransactionsSummary(totals: state.totals),
+                ),
+                _FilterRow(
+                  selected: state.filter,
+                  onSelected: (filter) =>
+                      context.read<TransactionsCubit>().setFilter(filter),
+                ),
+              ],
             );
           },
         ),
@@ -70,7 +83,10 @@ class _TransactionsView extends StatelessWidget {
 
   Widget _buildBody(BuildContext context, TransactionsState state) {
     if (state is TransactionsLoading) {
-      return SkeletonList(itemBuilder: () => const SkeletonListCard(), spacing: 12);
+      return SkeletonList(
+        itemBuilder: () => const SkeletonListCard(),
+        spacing: 12,
+      );
     }
     if (state is TransactionsError) {
       return ErrorState(
@@ -91,7 +107,8 @@ class _TransactionsView extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         itemCount: loaded.items.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _TransactionCard(item: loaded.items[index]),
+        itemBuilder: (context, index) =>
+            _TransactionCard(item: loaded.items[index]),
       ),
     );
   }
@@ -179,46 +196,56 @@ class _TransactionCard extends StatelessWidget {
     final booking = item.booking;
     final refunded = item.status == TransactionStatus.refunded;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => showTransactionDetail(
+        context,
+        item,
+        _StatusBadge.labelOf(item.status, context),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  _shortId(booking.id),
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    _shortId(booking.id),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
+                _StatusBadge(status: item.status),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${booking.userName} · ${item.courtName} · ${_formatDate(booking.date)}'
+              '${booking.cancelReason == CancelReasonValue.rain ? ' · Hủy do mưa' : ''}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              _StatusBadge(status: item.status),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${booking.userName} · ${item.courtName} · ${_formatDate(booking.date)}'
-            '${booking.cancelReason == CancelReasonValue.rain ? ' · Hủy do mưa' : ''}',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            refunded
-                ? '-${formatVnd(booking.pricePerSlot)}'
-                : formatVnd(booking.pricePerSlot),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: refunded ? AppColors.infoFg(context) : null,
+            const SizedBox(height: 6),
+            Text(
+              refunded
+                  ? '-${formatVnd(booking.pricePerSlot)}'
+                  : formatVnd(booking.pricePerSlot),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: refunded ? AppColors.infoFg(context) : null,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -229,14 +256,25 @@ class _StatusBadge extends StatelessWidget {
 
   const _StatusBadge({required this.status});
 
+  static String labelOf(TransactionStatus status, BuildContext context) =>
+      _style(status, context).$1;
+
+  static (String, Color) _style(
+    TransactionStatus status,
+    BuildContext context,
+  ) => switch (status) {
+    TransactionStatus.success => ('Thành công', AppColors.successFg(context)),
+    TransactionStatus.refunded => ('Đã hoàn tiền', AppColors.infoFg(context)),
+    TransactionStatus.failed => (
+      'Thất bại',
+      Theme.of(context).colorScheme.error,
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (label, color) = switch (status) {
-      TransactionStatus.success => ('Thành công', AppColors.successFg(context)),
-      TransactionStatus.refunded => ('Đã hoàn tiền', AppColors.infoFg(context)),
-      TransactionStatus.failed => ('Thất bại', theme.colorScheme.error),
-    };
+    final (label, color) = _style(status, context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -246,7 +284,10 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.bold),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
