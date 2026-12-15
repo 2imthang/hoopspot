@@ -70,6 +70,7 @@ class CourtFormCubit extends Cubit<CourtFormState> {
     required double longitude,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   }) async {
     emit(state.copyWith(submitting: true, clearError: true));
@@ -83,6 +84,7 @@ class CourtFormCubit extends Cubit<CourtFormState> {
               imageUrls: state.imageUrls,
               pricePerSlot: pricePerSlot,
               amenities: amenities,
+              phone: phone,
               isOutdoor: isOutdoor,
             ),
           )
@@ -96,6 +98,7 @@ class CourtFormCubit extends Cubit<CourtFormState> {
               imageUrls: state.imageUrls,
               pricePerSlot: pricePerSlot,
               amenities: amenities,
+              phone: phone,
               isOutdoor: isOutdoor,
             ),
           );

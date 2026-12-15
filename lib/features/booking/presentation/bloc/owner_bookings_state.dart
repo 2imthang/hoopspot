@@ -51,6 +51,13 @@ class OwnerBookingsLoaded extends OwnerBookingsState {
   final List<OwnerBookingsItem> items;
   final OwnerBookingsFilter filter;
 
+  /// Sân đang lọc (`null` = tất cả) + danh sách sân để chọn.
+  final String? courtId;
+  final Map<String, String> courtNames;
+
+  /// Tóm tắt doanh thu tháng này của (các) sân đang chọn.
+  final OwnerRevenueStats stats;
+
   /// ID booking đang gọi `/rain-cancel`, để khóa đúng nút đang bấm.
   final String? busyBookingId;
 
@@ -60,6 +67,9 @@ class OwnerBookingsLoaded extends OwnerBookingsState {
   const OwnerBookingsLoaded({
     required this.items,
     required this.filter,
+    this.courtId,
+    this.courtNames = const {},
+    this.stats = OwnerRevenueStats.empty,
     this.busyBookingId,
     this.message,
   });
@@ -74,11 +84,14 @@ class OwnerBookingsLoaded extends OwnerBookingsState {
     return OwnerBookingsLoaded(
       items: items ?? this.items,
       filter: filter ?? this.filter,
+      courtId: courtId,
+      courtNames: courtNames,
+      stats: stats,
       busyBookingId: busyBookingId,
       message: clearMessage ? null : (message ?? this.message),
     );
   }
 
   @override
-  List<Object?> get props => [items, filter, busyBookingId];
+  List<Object?> get props => [items, filter, courtId, courtNames, stats, busyBookingId];
 }

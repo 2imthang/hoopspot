@@ -16,6 +16,7 @@ abstract class CourtRemoteDataSource {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   });
 
@@ -28,6 +29,7 @@ abstract class CourtRemoteDataSource {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   });
 
@@ -75,6 +77,7 @@ class CourtRemoteDataSourceImpl implements CourtRemoteDataSource {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   }) async {
     final docRef = _courts.doc();
@@ -88,6 +91,7 @@ class CourtRemoteDataSourceImpl implements CourtRemoteDataSource {
       imageUrls: imageUrls,
       pricePerSlot: pricePerSlot,
       amenities: amenities,
+      phone: phone,
       isOutdoor: isOutdoor,
       isHidden: false,
       weeklySchedule: CourtModel.defaultWeeklySchedule(),
@@ -113,6 +117,7 @@ class CourtRemoteDataSourceImpl implements CourtRemoteDataSource {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   }) async {
     try {
@@ -123,6 +128,7 @@ class CourtRemoteDataSourceImpl implements CourtRemoteDataSource {
         'imageUrls': imageUrls,
         'pricePerSlot': pricePerSlot,
         'amenities': amenities,
+        'phone': phone,
         'isOutdoor': isOutdoor,
       });
       return getCourtById(courtId);

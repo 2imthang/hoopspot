@@ -18,8 +18,10 @@ class BookingSlotsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => sl<BookingSlotsCubit>(param1: court)
-        ..selectDate(DateTime.now()),
+      create: (_) {
+        final cubit = sl<BookingSlotsCubit>(param1: court);
+        return cubit..selectDate(cubit.firstBookableDate());
+      },
       child: _BookingSlotsView(court: court),
     );
   }
@@ -33,18 +35,16 @@ class _BookingSlotsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(court.name, overflow: TextOverflow.ellipsis),
-      ),
+      appBar: AppBar(title: Text(court.name, overflow: TextOverflow.ellipsis)),
       body: SafeArea(
         top: false,
         child: BlocConsumer<BookingSlotsCubit, BookingSlotsState>(
           listener: (context, state) {
             if (state is! BookingSlotsLoaded) return;
             if (state.message != null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(state.message!)),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.message!)));
             }
             if (state.success) {
               Navigator.of(context).pushReplacement(
@@ -89,7 +89,8 @@ class _BookingSlotsView extends StatelessWidget {
                   submitting: loaded?.submitting ?? false,
                   onConfirm: loaded == null || loaded.selectedSlots.isEmpty
                       ? null
-                      : () => context.read<BookingSlotsCubit>().confirmBooking(),
+                      : () =>
+                            context.read<BookingSlotsCubit>().confirmBooking(),
                 ),
               ],
             );
@@ -123,7 +124,8 @@ class _DateStrip extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
           final date = startOfToday.add(Duration(days: i));
-          final isSelected = selectedDate != null &&
+          final isSelected =
+              selectedDate != null &&
               selectedDate!.year == date.year &&
               selectedDate!.month == date.month &&
               selectedDate!.day == date.day;
@@ -180,26 +182,97 @@ class _SlotGrid extends StatelessWidget {
       return const Center(child: Text('Sân không mở cửa vào ngày này'));
     }
     final cubit = context.read<BookingSlotsCubit>();
+    final allUnavailable = state.allSlots.every(
+      (slot) =>
+          state.bookedSlots.contains(slot) ||
+          cubit.isPastSlot(state.date, slot),
+    );
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: state.allSlots.map((slot) {
-          final isBooked = state.bookedSlots.contains(slot);
-          final isPast = !isBooked && cubit.isPastSlot(state.date, slot);
-          final isSelected = state.selectedSlots.contains(slot);
-          return _SlotChip(
-            label: slot,
-            isBooked: isBooked,
-            isPast: isPast,
-            isSelected: isSelected,
-            onTap: state.submitting || isBooked || isPast
-                ? null
-                : () => cubit.toggleSlot(slot),
-          );
-        }).toList(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _Legend(),
+          const SizedBox(height: 16),
+          if (allUnavailable) ...[
+            Text(
+              'Ngày này đã hết ca trống, vui lòng chọn ngày khác.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: state.allSlots.map((slot) {
+              final isBooked = state.bookedSlots.contains(slot);
+              final isPast = !isBooked && cubit.isPastSlot(state.date, slot);
+              final isSelected = state.selectedSlots.contains(slot);
+              return _SlotChip(
+                label: slot,
+                isBooked: isBooked,
+                isPast: isPast,
+                isSelected: isSelected,
+                onTap: state.submitting || isBooked || isPast
+                    ? null
+                    : () => cubit.toggleSlot(slot),
+              );
+            }).toList(),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Chú thích màu của ô ca: trống / đang chọn / đã có người đặt / đã qua.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
+      children: [
+        _LegendItem(color: scheme.surfaceContainerHighest, label: 'Còn trống'),
+        _LegendItem(color: scheme.primary, label: 'Đang chọn'),
+        _LegendItem(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          label: 'Đã đặt (gạch ngang) / Đã qua giờ',
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendItem({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: theme.textTheme.bodySmall),
+      ],
     );
   }
 }
@@ -296,7 +369,10 @@ class _BottomBar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tổng ($selectedCount ca)', style: theme.textTheme.bodySmall),
+                  Text(
+                    'Tổng ($selectedCount ca)',
+                    style: theme.textTheme.bodySmall,
+                  ),
                   Text(
                     formatVnd(pricePerSlot * selectedCount),
                     style: theme.textTheme.titleMedium?.copyWith(

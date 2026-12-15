@@ -5,6 +5,10 @@ import 'package:equatable/equatable.dart';
 /// before auto-expiring back to an open slot if unpaid.
 enum BookingStatus { pendingPayment, confirmed, cancelled, completed }
 
+/// Thời gian giữ slot cho 1 booking `pendingPayment` trước khi tự nhả
+/// (khớp `PAYMENT_EXPIRE_MINUTES` ở Worker).
+const bookingHoldDuration = Duration(minutes: 10);
+
 /// TASK-039 — [BookingEntity.refundStatus] stays a plain `String?` (not a
 /// Dart enum) vì Worker (TypeScript, `refundExecution.ts`) là nơi ghi giá
 /// trị này thẳng vào Firestore, không đi qua lớp parse enum nào ở Flutter.

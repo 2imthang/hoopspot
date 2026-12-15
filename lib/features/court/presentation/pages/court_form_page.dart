@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/phone_validator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' as latlong;
@@ -55,6 +56,7 @@ class _CourtFormViewState extends State<_CourtFormView> {
   late final TextEditingController _nameController;
   late final TextEditingController _addressController;
   late final TextEditingController _priceController;
+  late final TextEditingController _phoneController;
   late bool _isOutdoor;
   late Set<String> _selectedAmenities;
   late latlong.LatLng _center;
@@ -70,6 +72,7 @@ class _CourtFormViewState extends State<_CourtFormView> {
     _priceController = TextEditingController(
       text: court == null ? '' : court.pricePerSlot.toString(),
     );
+    _phoneController = TextEditingController(text: court?.phone ?? '');
     _isOutdoor = court?.isOutdoor ?? false;
     _selectedAmenities = {...?court?.amenities};
     _center = court == null
@@ -82,6 +85,7 @@ class _CourtFormViewState extends State<_CourtFormView> {
     _nameController.dispose();
     _addressController.dispose();
     _priceController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -120,6 +124,7 @@ class _CourtFormViewState extends State<_CourtFormView> {
       longitude: _center.longitude,
       pricePerSlot: int.parse(_priceController.text.trim()),
       amenities: _selectedAmenities.toList(),
+      phone: _phoneController.text.replaceAll(' ', ''),
       isOutdoor: _isOutdoor,
     );
     if (saved && context.mounted) {
@@ -197,6 +202,14 @@ class _CourtFormViewState extends State<_CourtFormView> {
                       if (value == null || value <= 0) return 'Vui lòng nhập giá hợp lệ';
                       return null;
                     },
+                  ),
+                  const SizedBox(height: 8),
+                  AuthTextField(
+                    label: 'Số điện thoại liên hệ (không bắt buộc)',
+                    hint: 'VD: 0912345678',
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    validator: validateOptionalPhone,
                   ),
                   const SizedBox(height: 16),
                   Text('Vị trí trên bản đồ', style: theme.textTheme.titleSmall),

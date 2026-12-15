@@ -14,6 +14,7 @@ import '../network/dio_client.dart';
 import '../services/geocoding_service.dart';
 import '../services/image_upload_service.dart';
 import '../services/location_service.dart';
+import '../services/user_position.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -31,8 +32,9 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton<GeocodingService>(
     () => NominatimGeocodingService(sl<DioClient>().dio),
   );
+  sl.registerLazySingleton<UserPosition>(() => UserPosition());
   sl.registerLazySingleton<LocationService>(
-    () => DeviceLocationService(sl<GeocodingService>()),
+    () => DeviceLocationService(sl<GeocodingService>(), sl<UserPosition>()),
   );
 
   initAuthDependencies();

@@ -134,7 +134,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
           timeSlot: timeSlot,
           pricePerSlot: pricePerSlot,
           status: BookingStatus.pendingPayment,
-          expiresAt: now.add(const Duration(minutes: 10)),
+          expiresAt: now.add(bookingHoldDuration),
           createdAt: now,
         );
 

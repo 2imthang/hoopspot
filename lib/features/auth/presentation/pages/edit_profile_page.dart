@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/phone_validator.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../domain/entities/user_entity.dart';
@@ -58,14 +59,6 @@ class _EditProfileViewState extends State<_EditProfileView> {
     context.read<EditProfileCubit>().pickAvatar(File(picked.path));
   }
 
-  String? _validatePhone(String? value) {
-    final digitsOnly = value?.replaceAll(' ', '') ?? '';
-    if (!RegExp(r'^0\d{9}$').hasMatch(digitsOnly)) {
-      return 'Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0)';
-    }
-    return null;
-  }
-
   Future<void> _submit(BuildContext context) async {
     if (!_formKey.currentState!.validate()) return;
     final updated = await context.read<EditProfileCubit>().submit(
@@ -117,7 +110,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                     hint: '090 123 4567',
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
-                    validator: _validatePhone,
+                    validator: validatePhone,
                   ),
                   const SizedBox(height: 16),
                   _ReadOnlyField(label: 'Email', value: widget.user.email),

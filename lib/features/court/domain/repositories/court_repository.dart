@@ -12,6 +12,7 @@ abstract class CourtRepository {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   });
 
@@ -27,6 +28,7 @@ abstract class CourtRepository {
     required List<String> imageUrls,
     required int pricePerSlot,
     required List<String> amenities,
+    required String phone,
     required bool isOutdoor,
   });
 

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/services/user_position.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../../../favorite/presentation/widgets/favorite_button.dart';
 
 /// Reused by Home and Search & Filter to render one court in the list.
-/// Distance is shown as a fixed "--" placeholder for now — real GPS-based
-/// distance is wired up later when Google Maps is integrated (TASK-017).
+/// Khoảng cách tính từ [UserPosition] (GPS gần nhất) tới tọa độ sân — chưa
+/// có GPS thì chỉ hiện giá, không hiện "-- km" giả.
 class CourtCard extends StatelessWidget {
   final CourtEntity court;
   final VoidCallback? onTap;
@@ -63,12 +65,22 @@ class CourtCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          '-- km · ${formatVnd(court.pricePerSlot)}/giờ',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        child: ValueListenableBuilder<LatLngPoint?>(
+                          valueListenable: sl<UserPosition>(),
+                          builder: (context, _, _) {
+                            final km = sl<UserPosition>().distanceKmTo(
+                              court.latitude,
+                              court.longitude,
+                            );
+                            final distance = km == null ? '' : '${UserPosition.format(km)} · ';
+                            return Text(
+                              '$distance${formatVnd(court.pricePerSlot)}/ca',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            );
+                          },
                         ),
                       ),
                       if (court.isOutdoor) ...[

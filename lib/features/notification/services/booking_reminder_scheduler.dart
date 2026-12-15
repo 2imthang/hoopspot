@@ -51,10 +51,17 @@ class BookingReminderScheduler {
         booking.id,
         pendingIds,
       );
-      if (booking.status == BookingStatus.confirmed) {
+      final playStart = parseSlotStartUtc(booking.date, booking.timeSlot);
+      final alreadyPlayed = !playStart.isAfter(DateTime.now().toUtc());
+
+      // Chỉ booking `confirmed` và CHƯA tới giờ chơi mới cần nhắc. Mọi
+      // trường hợp khác (chưa thanh toán, đã hủy... hoặc đã tới/qua giờ chơi
+      // từ lâu) đều phải dọn nhắc lịch nếu trước đó từng lên lịch — thiếu vế
+      // "đã qua giờ chơi" từng khiến nhắc lịch của booking cũ (vài tháng
+      // trước) treo "đang chờ" mãi mãi trong tab Thông báo, vì trạng thái
+      // `confirmed` không bao giờ tự đổi chỉ vì thời gian trôi qua.
+      if (booking.status == BookingStatus.confirmed && !alreadyPlayed) {
         if (hasScheduled) continue;
-        final playStart = parseSlotStartUtc(booking.date, booking.timeSlot);
-        if (!playStart.isAfter(DateTime.now().toUtc())) continue;
         final courtName = await _resolveCourtName(booking.courtId);
         await notificationService.scheduleBookingReminders(
           bookingId: booking.id,

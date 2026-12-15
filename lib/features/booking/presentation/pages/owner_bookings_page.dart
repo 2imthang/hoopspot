@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/constants/layout_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -8,6 +9,7 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../bloc/owner_bookings_cubit.dart';
 import '../widgets/booking_status_badge.dart';
+import '../widgets/owner_stats_card.dart';
 import 'rain_cancel_confirmation_page.dart';
 
 /// TASK-032 — tab "Đặt sân của khách" (chỉ Owner), khớp mockup
@@ -71,6 +73,18 @@ class _OwnerBookingsView extends StatelessWidget {
                 style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
+            if (state is OwnerBookingsLoaded) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: OwnerStatsCard(stats: state.stats),
+              ),
+              if (state.courtNames.length > 1)
+                _CourtPicker(
+                  courtNames: state.courtNames,
+                  selected: state.courtId,
+                  onChanged: (id) => context.read<OwnerBookingsCubit>().setCourt(id),
+                ),
+            ],
             if (state is OwnerBookingsLoaded)
               _FilterRow(
                 selected: state.filter,
@@ -102,7 +116,7 @@ class _OwnerBookingsView extends StatelessWidget {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, LayoutConstants.fabClearance),
       itemCount: loaded.items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -117,6 +131,36 @@ class _OwnerBookingsView extends StatelessWidget {
   }
 }
 
+class _CourtPicker extends StatelessWidget {
+  final Map<String, String> courtNames;
+  final String? selected;
+  final ValueChanged<String?> onChanged;
+
+  const _CourtPicker({required this.courtNames, required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: DropdownButtonFormField<String?>(
+        initialValue: selected,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Sân',
+          isDense: true,
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Tất cả sân')),
+          for (final entry in courtNames.entries)
+            DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+}
+
 class _FilterRow extends StatelessWidget {
   final OwnerBookingsFilter selected;
   final ValueChanged<OwnerBookingsFilter> onSelected;
@@ -125,8 +169,9 @@ class _FilterRow extends StatelessWidget {
 
   static const _labels = {
     OwnerBookingsFilter.all: 'Tất cả',
-    OwnerBookingsFilter.pendingPayment: 'Chờ xác nhận',
-    OwnerBookingsFilter.confirmed: 'Đã xác nhận',
+    OwnerBookingsFilter.upcoming: 'Sắp tới',
+    OwnerBookingsFilter.awaitingPayment: 'Chờ thanh toán',
+    OwnerBookingsFilter.played: 'Đã chơi',
     OwnerBookingsFilter.cancelled: 'Đã hủy',
   };
 
@@ -200,7 +245,7 @@ class _BookingCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${_formatDate(booking.date)} · ${booking.timeSlot} · ${formatVnd(booking.pricePerSlot)}'
+            '${_formatDate(booking.date)} · ${booking.timeSlot} · ${formatVnd(booking.pricePerSlot)}/ca'
             '${booking.cancelReason == CancelReasonValue.rain ? ' · Hủy do mưa' : ''}',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

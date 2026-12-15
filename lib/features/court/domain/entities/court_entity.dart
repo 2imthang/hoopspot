@@ -15,6 +15,11 @@ class CourtEntity extends Equatable {
   final List<String> imageUrls;
   final int pricePerSlot;
   final List<String> amenities;
+
+  /// Số điện thoại liên hệ của sân (Chủ sân tự nhập, có thể để trống) —
+  /// người chơi bấm để gọi hỏi trước khi đặt. Sân tạo trước khi có field
+  /// này thì Firestore không có key → coi như chuỗi rỗng.
+  final String phone;
   final bool isOutdoor;
   final bool isHidden;
   final Map<Weekday, DaySchedule> weeklySchedule;
@@ -30,6 +35,7 @@ class CourtEntity extends Equatable {
     required this.imageUrls,
     required this.pricePerSlot,
     required this.amenities,
+    this.phone = '',
     required this.isOutdoor,
     required this.isHidden,
     required this.weeklySchedule,
@@ -47,6 +53,7 @@ class CourtEntity extends Equatable {
       imageUrls: imageUrls,
       pricePerSlot: pricePerSlot,
       amenities: amenities,
+      phone: phone,
       isOutdoor: isOutdoor ?? this.isOutdoor,
       isHidden: isHidden ?? this.isHidden,
       weeklySchedule: weeklySchedule,
@@ -65,6 +72,7 @@ class CourtEntity extends Equatable {
     imageUrls,
     pricePerSlot,
     amenities,
+    phone,
     isOutdoor,
     isHidden,
     weeklySchedule,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/di/injection_container.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/pages/splash_page.dart';
@@ -23,6 +24,11 @@ class HoopSpotApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: ThemeMode.system,
+        // Chữ mặc định của các widget Flutter (bộ đếm ký tự, nút Hủy/OK của
+        // hộp thoại, chọn ngày...) hiện tiếng Việt thay vì tiếng Anh.
+        locale: const Locale('vi'),
+        supportedLocales: const [Locale('vi'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const SplashPage(),
       ),
     );

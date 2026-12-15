@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/phone_validator.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/password_validator.dart';
@@ -67,14 +68,6 @@ class _RegisterViewState extends State<_RegisterView> {
 
   String? _validateRequired(String? value) {
     if (value == null || value.trim().isEmpty) return 'Không được để trống';
-    return null;
-  }
-
-  String? _validatePhone(String? value) {
-    final digitsOnly = value?.replaceAll(' ', '') ?? '';
-    if (!RegExp(r'^0\d{9}$').hasMatch(digitsOnly)) {
-      return 'Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0)';
-    }
     return null;
   }
 
@@ -164,7 +157,7 @@ class _RegisterViewState extends State<_RegisterView> {
           hint: '090 123 4567',
           controller: _phoneController,
           keyboardType: TextInputType.phone,
-          validator: _validatePhone,
+          validator: validatePhone,
         ),
         const SizedBox(height: 16),
         AuthTextField(
