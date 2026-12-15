@@ -11,11 +11,21 @@ import 'edit_profile_page.dart';
 /// giúp & Hỗ trợ"/"Điều khoản & Chính sách" nhưng không mục nào trong số đó
 /// được mô tả trong functional-spec — cố làm sẽ chỉ là nút bấm vào trống
 /// rỗng, nên bỏ qua có chủ đích.
+///
+/// [extraItems]: mục thêm do nơi nhúng truyền vào — Chủ sân dùng để mở
+/// "Sân yêu thích"/"Thông báo" (đã bỏ khỏi thanh tab để Chủ sân chỉ còn 5
+/// tab).
 class ProfilePage extends StatefulWidget {
   final UserEntity user;
   final VoidCallback onSignOut;
+  final List<ProfileMenuItem> extraItems;
 
-  const ProfilePage({super.key, required this.user, required this.onSignOut});
+  const ProfilePage({
+    super.key,
+    required this.user,
+    required this.onSignOut,
+    this.extraItems = const [],
+  });
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -65,6 +75,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Đổi mật khẩu',
                 onTap: () => _openChangePassword(context),
               ),
+            for (final item in widget.extraItems)
+              _MenuTile(icon: item.icon, label: item.label, onTap: item.onTap),
             const SizedBox(height: 24),
             Center(
               child: TextButton(
@@ -110,6 +122,15 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+}
+
+/// 1 mục bấm được trong trang Cá nhân (biểu tượng + nhãn + hành động).
+class ProfileMenuItem {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const ProfileMenuItem({required this.icon, required this.label, required this.onTap});
 }
 
 class _MenuTile extends StatelessWidget {

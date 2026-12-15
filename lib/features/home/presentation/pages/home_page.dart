@@ -94,18 +94,14 @@ class _HomeViewState extends State<_HomeView> {
     if (_isAdmin) {
       return ['Duyệt Chủ sân', 'Quản lý', 'Giao dịch', 'Cá nhân'];
     }
-    return [
-      'Trang chủ',
-      if (_isOwner) 'Sân của tôi',
-      // Nhãn tab rút gọn để 7 tab vẫn vừa 1 dòng trên NavigationBar — trang
-      // đích (OwnerBookingsPage) vẫn hiện tiêu đề đầy đủ "Đặt sân của
-      // khách" đúng mockup.
-      if (_isOwner) 'Booking',
-      'Yêu thích',
-      'Lịch sử',
-      'Thông báo',
-      'Cá nhân',
-    ];
+    // Chủ sân giữ 5 tab cho đỡ chật: "Yêu thích"/"Thông báo" ít dùng với
+    // vai trò này nên chuyển vào trang Cá nhân (xem [_ownerProfileItems]).
+    // Nhãn "Booking" rút gọn — trang đích vẫn ghi đầy đủ "Đặt sân của
+    // khách" đúng mockup.
+    if (_isOwner) {
+      return ['Trang chủ', 'Sân của tôi', 'Booking', 'Lịch sử', 'Cá nhân'];
+    }
+    return ['Trang chủ', 'Yêu thích', 'Lịch sử', 'Thông báo', 'Cá nhân'];
   }
 
   List<IconData> get _tabIcons {
@@ -117,15 +113,48 @@ class _HomeViewState extends State<_HomeView> {
         Icons.person_outline_rounded,
       ];
     }
+    if (_isOwner) {
+      return [
+        Icons.home_rounded,
+        Icons.stadium_outlined,
+        Icons.event_note_outlined,
+        Icons.calendar_month_outlined,
+        Icons.person_outline_rounded,
+      ];
+    }
     return [
       Icons.home_rounded,
-      if (_isOwner) Icons.stadium_outlined,
-      if (_isOwner) Icons.event_note_outlined,
       Icons.favorite_border_rounded,
       Icons.calendar_month_outlined,
       Icons.notifications_none_rounded,
       Icons.person_outline_rounded,
     ];
+  }
+
+  /// Mục thêm trong trang Cá nhân của Chủ sân, thay cho 2 tab đã gộp.
+  List<ProfileMenuItem> _ownerProfileItems(BuildContext context) => [
+    ProfileMenuItem(
+      icon: Icons.favorite_border_rounded,
+      label: 'Sân yêu thích',
+      onTap: () => _openSubPage(context, const FavoritesPage()),
+    ),
+    ProfileMenuItem(
+      icon: Icons.notifications_none_rounded,
+      label: 'Thông báo',
+      onTap: () => _openSubPage(context, const NotificationsPage()),
+    ),
+  ];
+
+  /// Mở 1 trang vốn dùng làm nội dung tab thành trang riêng có nút quay lại.
+  void _openSubPage(BuildContext context, Widget page) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(),
+          body: SafeArea(top: false, child: page),
+        ),
+      ),
+    );
   }
 
   void _openSearch(BuildContext context) {
@@ -159,8 +188,7 @@ class _HomeViewState extends State<_HomeView> {
       body: SafeArea(child: _buildBody(context)),
       // Admin không bao giờ đặt sân (per spec) nên không cần Trợ lý ảo tìm
       // sân — chỉ hiện FAB cho User/Owner. Dùng FAB thay vì thêm 1 tab nữa
-      // để tránh lặp lại đúng lỗi nhãn-tab-xuống-2-dòng đã gặp và sửa ở
-      // Owner (7 tab đã là nhiều nhất, thêm tab thứ 8 sẽ tràn lại).
+      // để thanh tab không chật thêm (mỗi vai trò giữ tối đa 5 tab).
       floatingActionButton: _isAdmin
           ? null
           : FloatingActionButton(
@@ -170,12 +198,9 @@ class _HomeViewState extends State<_HomeView> {
               tooltip: 'Trợ lý ảo',
               child: const Icon(Icons.smart_toy_outlined),
             ),
-      // Owner có 7 tab (nhiều nhất trong app) — cỡ chữ nhãn mặc định của
-      // NavigationBar khiến 1-2 nhãn dài ("Sân của tôi", "Thông báo") tự
-      // xuống 2 dòng trong khi các nhãn khác vẫn 1 dòng, làm icon lệch cao
-      // thấp không đều. Giảm nhẹ cỡ chữ (chỉ riêng NavigationBar này) để
-      // toàn bộ nhãn luôn vừa 1 dòng, giữ nguyên logic màu/độ đậm theo
-      // trạng thái chọn mặc định của Material 3.
+      // Giảm nhẹ cỡ chữ nhãn để nhãn dài ("Sân của tôi", "Duyệt Chủ sân")
+      // luôn vừa 1 dòng, tránh icon lệch cao thấp; giữ nguyên logic màu/độ
+      // đậm theo trạng thái chọn mặc định của Material 3.
       bottomNavigationBar: Theme(
         data: Theme.of(context).copyWith(
           navigationBarTheme: NavigationBarThemeData(
@@ -229,6 +254,7 @@ class _HomeViewState extends State<_HomeView> {
         return ProfilePage(
           user: widget.user,
           onSignOut: () => _signOut(context),
+          extraItems: _isOwner ? _ownerProfileItems(context) : const [],
         );
       default:
         return _buildComingSoonTab(context, label);
