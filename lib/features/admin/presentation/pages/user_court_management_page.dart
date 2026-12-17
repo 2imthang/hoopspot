@@ -4,12 +4,14 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
-import '../../../auth/domain/entities/user_entity.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../bloc/manage_courts_cubit.dart';
+import '../bloc/manage_reviews_cubit.dart';
+import '../widgets/admin_reviews_tab.dart';
 import '../bloc/manage_users_cubit.dart';
+import '../widgets/admin_users_tab.dart';
 
-/// TASK-034 — "Quản lý Người dùng & Sân" (chỉ Admin), khớp mockup
+/// TASK-034 — "Quản lý Người dùng & Sân" (chỉ Admin), thêm tab "Đánh giá", khớp mockup
 /// `docs/screens/user and court management.png`. 2 tab: khóa/mở tài khoản
 /// User/Owner đã `active`/`locked` (Owner đang chờ duyệt đã có màn riêng ở
 /// TASK-033), và ẩn/hiện sân vi phạm.
@@ -22,13 +24,20 @@ class UserCourtManagementPage extends StatelessWidget {
       providers: [
         BlocProvider(create: (_) => sl<ManageUsersCubit>()..load()),
         BlocProvider(create: (_) => sl<ManageCourtsCubit>()..load()),
+        BlocProvider(create: (_) => sl<ManageReviewsCubit>()..load()),
       ],
       child: const _ManagementView(),
     );
   }
 }
 
-enum _ManagementTab { users, courts }
+enum _ManagementTab { users, courts, reviews }
+
+const _tabLabels = {
+  _ManagementTab.users: 'Người dùng',
+  _ManagementTab.courts: 'Sân',
+  _ManagementTab.reviews: 'Đánh giá',
+};
 
 class _ManagementView extends StatefulWidget {
   const _ManagementView();
@@ -57,175 +66,30 @@ class _ManagementViewState extends State<_ManagementView> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              ChoiceChip(
-                label: const Text('Người dùng'),
-                selected: _tab == _ManagementTab.users,
-                onSelected: (_) => setState(() => _tab = _ManagementTab.users),
-                selectedColor: theme.colorScheme.primary,
-                labelStyle: TextStyle(
-                  color: _tab == _ManagementTab.users
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurface,
+              for (final tab in _ManagementTab.values) ...[
+                ChoiceChip(
+                  label: Text(_tabLabels[tab]!),
+                  selected: _tab == tab,
+                  onSelected: (_) => setState(() => _tab = tab),
+                  selectedColor: theme.colorScheme.primary,
+                  labelStyle: TextStyle(
+                    color: _tab == tab ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              ChoiceChip(
-                label: const Text('Sân'),
-                selected: _tab == _ManagementTab.courts,
-                onSelected: (_) => setState(() => _tab = _ManagementTab.courts),
-                selectedColor: theme.colorScheme.primary,
-                labelStyle: TextStyle(
-                  color: _tab == _ManagementTab.courts
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurface,
-                ),
-              ),
+                const SizedBox(width: 8),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: _tab == _ManagementTab.users ? const _UsersTab() : const _CourtsTab(),
+          child: switch (_tab) {
+            _ManagementTab.users => const AdminUsersTab(),
+            _ManagementTab.courts => const _CourtsTab(),
+            _ManagementTab.reviews => const AdminReviewsTab(),
+          },
         ),
       ],
-    );
-  }
-}
-
-String _roleLabel(UserRole role) => switch (role) {
-  UserRole.user => 'Người chơi',
-  UserRole.owner => 'Chủ sân',
-  UserRole.admin => 'Admin',
-};
-
-String _initialsOf(String displayName) {
-  final parts = displayName.trim().split(RegExp(r'\s+'));
-  if (parts.isEmpty || parts.first.isEmpty) return '?';
-  if (parts.length == 1) return parts.first[0].toUpperCase();
-  return (parts.first[0] + parts.last[0]).toUpperCase();
-}
-
-class _UsersTab extends StatelessWidget {
-  const _UsersTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocConsumer<ManageUsersCubit, ManageUsersState>(
-      listener: (context, state) {
-        if (state is ManageUsersLoaded && state.message != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message!)));
-        }
-      },
-      builder: (context, state) {
-        if (state is ManageUsersLoading) {
-          return SkeletonList(itemBuilder: () => const SkeletonListCard(), spacing: 12);
-        }
-        if (state is ManageUsersError) {
-          return ErrorState(
-            message: state.message,
-            onRetry: () => context.read<ManageUsersCubit>().load(),
-          );
-        }
-        final loaded = state as ManageUsersLoaded;
-        if (loaded.users.isEmpty) {
-          return const EmptyState(
-            message: 'Chưa có tài khoản nào',
-            icon: Icons.people_outline,
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () => context.read<ManageUsersCubit>().load(),
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            itemCount: loaded.users.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final user = loaded.users[index];
-              return _UserRow(
-                user: user,
-                busy: loaded.busyUid == user.uid,
-                onToggle: () => context.read<ManageUsersCubit>().toggleLock(user),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _UserRow extends StatelessWidget {
-  final UserEntity user;
-  final bool busy;
-  final VoidCallback onToggle;
-
-  const _UserRow({required this.user, required this.busy, required this.onToggle});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final locked = user.status == UserStatus.locked;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: locked
-                ? theme.colorScheme.outlineVariant
-                : theme.colorScheme.primary,
-            child: Text(
-              _initialsOf(user.displayName),
-              style: TextStyle(
-                color: locked ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.onPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.displayName,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '${_roleLabel(user.role)} · ${user.phone}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Switch(
-                value: !locked,
-                onChanged: busy ? null : (_) => onToggle(),
-              ),
-              Text(
-                locked ? 'Đã khóa' : 'Hoạt động',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: locked ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

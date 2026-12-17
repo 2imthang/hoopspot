@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'assistant_court_card.dart';
 import 'pending_booking_entity.dart';
 
 /// Kết quả 1 lượt hỏi Trợ lý ảo — tách riêng [ChatMessageEntity] vì đây là
@@ -6,9 +7,18 @@ import 'pending_booking_entity.dart';
 class AssistantReplyEntity extends Equatable {
   final String reply;
   final PendingBookingEntity? pendingBooking;
+  final List<AssistantCourtCard> courts;
 
-  const AssistantReplyEntity({required this.reply, this.pendingBooking});
+  /// Tên các function model đã gọi trong lượt này (phục vụ đánh giá thực nghiệm).
+  final List<String> functionsCalled;
+
+  const AssistantReplyEntity({
+    required this.reply,
+    this.pendingBooking,
+    this.courts = const [],
+    this.functionsCalled = const [],
+  });
 
   @override
-  List<Object?> get props => [reply, pendingBooking];
+  List<Object?> get props => [reply, pendingBooking, courts, functionsCalled];
 }

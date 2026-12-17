@@ -27,6 +27,10 @@ class SearchCubit extends Cubit<SearchState> {
     emit(state.copyWith(maxDistanceKm: km, clearMaxDistance: km == null));
   }
 
+  void setSort(SearchSort sort) => emit(state.copyWith(sort: sort));
+
+  void setCourtType(CourtTypeFilter type) => emit(state.copyWith(courtType: type));
+
   Future<void> load() async {
     emit(state.copyWith(loading: true));
     final result = await getVisibleCourtsUseCase(const NoParams());
@@ -58,6 +62,9 @@ class SearchCubit extends Cubit<SearchState> {
             selectedAmenities: const {},
             activePanel: SearchFilterPanel.none,
             position: userPosition.value,
+            sort: state.sort,
+            courtType: state.courtType,
+            maxDistanceKm: state.maxDistanceKm,
           ),
         );
       },

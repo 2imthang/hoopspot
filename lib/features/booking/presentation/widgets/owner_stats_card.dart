@@ -7,7 +7,10 @@ import '../../domain/entities/owner_revenue_stats.dart';
 class OwnerStatsCard extends StatelessWidget {
   final OwnerRevenueStats stats;
 
-  const OwnerStatsCard({super.key, required this.stats});
+  /// Mở màn "Thống kê doanh thu" (theo ngày/tuần/tháng, biểu đồ).
+  final VoidCallback? onTap;
+
+  const OwnerStatsCard({super.key, required this.stats, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +43,13 @@ class OwnerStatsCard extends StatelessWidget {
             children: [
               Expanded(child: _Metric(label: 'Ca đã bán (tháng)', value: '${stats.paidSlots}')),
               Expanded(child: _Metric(label: 'Ca sắp tới', value: '${stats.upcomingSlots}')),
+              if (onTap != null)
+                TextButton.icon(
+                  onPressed: onTap,
+                  icon: const Icon(Icons.bar_chart),
+                  label: const Text('Thống kê'),
+                  style: TextButton.styleFrom(foregroundColor: onPrimary),
+                ),
             ],
           ),
         ],

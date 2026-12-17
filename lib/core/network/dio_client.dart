@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../constants/api_constants.dart';
+import 'worker_auth_interceptor.dart';
 
 /// Single Dio instance shared across the app, registered once in
 /// [InjectionContainer] — dùng cho Cloudinary upload và Cloudflare Worker
@@ -10,7 +12,7 @@ import '../constants/api_constants.dart';
 class DioClient {
   final Dio dio;
 
-  DioClient()
+  DioClient(FirebaseAuth auth)
     : dio = Dio(
         BaseOptions(
           connectTimeout: ApiConstants.connectTimeout,
@@ -18,6 +20,7 @@ class DioClient {
           headers: const {'Content-Type': 'application/json'},
         ),
       ) {
+    dio.interceptors.add(WorkerAuthInterceptor(auth));
     if (kDebugMode) {
       dio.interceptors.add(
         LogInterceptor(requestBody: true, responseBody: true),

@@ -1,5 +1,6 @@
 import { buildWrite, commitWrites, getDocument } from './lib/firestore';
 import { callVnpayRefund } from './vnpayRefund';
+import { bookingSlotRef, buildLockWrites } from './slotLocks';
 
 /**
  * Phần dùng chung giữa TASK-025 (`POST /refund`, user tự hủy) và TASK-026
@@ -49,13 +50,16 @@ export async function cancelWithoutRefund(
 	projectId: string,
 	accessToken: string,
 	bookingId: string,
+	booking: Record<string, unknown>,
 ): Promise<Response> {
+	const locks = await buildLockWrites(projectId, accessToken, [bookingSlotRef(bookingId, booking)], 'cancelled');
 	await commitWrites(projectId, accessToken, [
+		...locks.writes,
 		buildWrite(
 			projectId,
 			`bookings/${bookingId}`,
-			{ status: 'cancelled', refundStatus: 'not_eligible', cancelReason: 'user_cancel' },
-			['status', 'refundStatus', 'cancelReason'],
+			{ status: 'cancelled', refundStatus: 'not_eligible', cancelReason: 'user_cancel', cancelledAt: new Date() },
+			['status', 'refundStatus', 'cancelReason', 'cancelledAt'],
 		),
 	]);
 	return Response.json({
@@ -68,6 +72,8 @@ export async function cancelWithoutRefund(
 export interface ExecuteRefundParams {
 	projectId: string;
 	accessToken: string;
+	/** Document booking đã đọc — để biết khoá ca cần nhả. */
+	booking: Record<string, unknown>;
 	tmnCode: string;
 	hashSecret: string;
 	bookingId: string;
@@ -95,19 +101,27 @@ export async function executeRefund(params: ExecuteRefundParams): Promise<Respon
 	});
 
 	if (!refund.success) {
-		// functional-spec 4.5.B: gọi Refund API thất bại -> đánh dấu
-		// `refund_pending` thay vì để booking "treo" không rõ trạng thái, KHÔNG
-		// đổi `status` (vẫn `confirmed`) vì tiền chưa chắc chắn được hoàn.
+		// functional-spec 4.5.B: VNPay từ chối hoàn tiền -> đánh dấu
+		// `refund_failed` (Quản trị viên thấy ở "Giao dịch" > "Hoàn tiền chưa
+		// xong") thay vì để booking "treo" không rõ trạng thái, KHÔNG đổi
+		// `status` (vẫn `confirmed`, ca vẫn giữ) vì tiền chưa được hoàn.
 		await commitWrites(params.projectId, params.accessToken, [
-			buildWrite(params.projectId, `bookings/${params.bookingId}`, { refundStatus: 'refund_pending' }, ['refundStatus']),
+			buildWrite(params.projectId, `bookings/${params.bookingId}`, { refundStatus: 'refund_failed' }, ['refundStatus']),
 		]);
 		return Response.json(
-			{ error: `VNPay từ chối hoàn tiền: ${refund.message} (${refund.responseCode})`, refundStatus: 'refund_pending' },
+			{ error: `VNPay từ chối hoàn tiền: ${refund.message} (${refund.responseCode})`, refundStatus: 'refund_failed' },
 			{ status: 502 },
 		);
 	}
 
+	const locks = await buildLockWrites(
+		params.projectId,
+		params.accessToken,
+		[bookingSlotRef(params.bookingId, params.booking)],
+		'cancelled',
+	);
 	await commitWrites(params.projectId, params.accessToken, [
+		...locks.writes,
 		buildWrite(
 			params.projectId,
 			`bookings/${params.bookingId}`,
@@ -116,8 +130,10 @@ export async function executeRefund(params: ExecuteRefundParams): Promise<Respon
 				refundStatus: 'refunded',
 				cancelReason: params.cancelReason,
 				vnp_RefundTransactionNo: refund.vnpTransactionNo ?? '',
+				refundedAt: new Date(),
+				cancelledAt: new Date(),
 			},
-			['status', 'refundStatus', 'cancelReason', 'vnp_RefundTransactionNo'],
+			['status', 'refundStatus', 'cancelReason', 'vnp_RefundTransactionNo', 'refundedAt', 'cancelledAt'],
 		),
 	]);
 

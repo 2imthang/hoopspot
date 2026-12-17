@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/booking_entity.dart';
+import '../../domain/entities/slot_lock_status.dart';
 import '../../domain/repositories/booking_repository.dart';
 import '../datasources/booking_refund_remote_datasource.dart';
 import '../datasources/booking_remote_datasource.dart';
@@ -39,7 +40,7 @@ class BookingRepositoryImpl implements BookingRepository {
   }
 
   @override
-  Future<Either<Failure, List<String>>> getBookedSlots({
+  Future<Either<Failure, Map<String, SlotLockStatus>>> getBookedSlots({
     required String courtId,
     required String date,
   }) async {
@@ -49,6 +50,30 @@ class BookingRepositoryImpl implements BookingRepository {
         date: date,
       );
       return Right(bookedSlots);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> setSlotBlocked({
+    required String courtId,
+    required String date,
+    required String timeSlot,
+    required bool blocked,
+  }) async {
+    try {
+      await remoteDataSource.setSlotBlocked(
+        courtId: courtId,
+        date: date,
+        timeSlot: timeSlot,
+        blocked: blocked,
+      );
+      return const Right(unit);
+    } on SlotUnavailableException {
+      return const Left(SlotUnavailableFailure());
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {

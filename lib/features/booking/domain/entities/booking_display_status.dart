@@ -19,11 +19,18 @@ enum BookingDisplayStatus {
   completed,
   cancelled,
   refunded,
+
+  /// Đã yêu cầu hủy/hoàn nhưng tiền chưa hoàn xong (VNPay từ chối hoặc chờ
+  /// Quản trị viên xử lý).
+  refundProcessing,
 }
 
 extension BookingDisplayStatusX on BookingEntity {
   BookingDisplayStatus displayStatus([DateTime? nowUtc]) {
     final now = nowUtc ?? DateTime.now().toUtc();
+    if (refundStatus == RefundStatusValue.refundPending || refundStatus == RefundStatusValue.refundFailed) {
+      return BookingDisplayStatus.refundProcessing;
+    }
     switch (status) {
       case BookingStatus.pendingPayment:
         final expiry = expiresAt;

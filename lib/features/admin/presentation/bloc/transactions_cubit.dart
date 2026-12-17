@@ -119,6 +119,11 @@ class TransactionsCubit extends Cubit<TransactionsState> {
         return item.status == TransactionStatus.success;
       case TransactionFilter.refunded:
         return item.status == TransactionStatus.refunded;
+      case TransactionFilter.refundIssue:
+        return item.status == TransactionStatus.refundPending ||
+            item.status == TransactionStatus.refundFailed;
+      case TransactionFilter.failed:
+        return item.status == TransactionStatus.failed;
     }
   }
 }

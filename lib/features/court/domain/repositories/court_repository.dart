@@ -39,6 +39,7 @@ abstract class CourtRepository {
   Future<Either<Failure, CourtEntity>> updateCourtSchedule({
     required String courtId,
     required Map<Weekday, DaySchedule> weeklySchedule,
+    required List<String> closedDates,
   });
 
   /// Courts owned by the currently signed-in Owner.

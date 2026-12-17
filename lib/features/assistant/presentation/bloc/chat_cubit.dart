@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/error/failures.dart';
 import '../../../booking/domain/usecases/create_booking_usecase.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../../../court/domain/usecases/get_court_by_id_usecase.dart';
@@ -47,10 +48,25 @@ class ChatCubit extends Cubit<ChatState> {
          ),
        );
 
+  /// Câu hỏi gần nhất bị lỗi — nút "Thử lại" gửi lại đúng câu này.
+  String? _lastFailedText;
+
+  Future<void> retryLast() async {
+    final text = _lastFailedText;
+    if (text == null || state.sending) return;
+    // Bỏ cặp (câu hỏi + tin lỗi) cũ để không lặp trong lịch sử gửi lên.
+    final trimmed = [...state.messages];
+    if (trimmed.isNotEmpty && trimmed.last.isError) trimmed.removeLast();
+    if (trimmed.isNotEmpty && trimmed.last.role == ChatRole.user) trimmed.removeLast();
+    emit(state.copyWith(messages: trimmed));
+    await sendMessage(text);
+  }
+
   Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty || state.sending) return;
 
-    final historyBeforeThisMessage = state.messages;
+    // Không gửi tin lỗi lên Worker làm ngữ cảnh.
+    final historyBeforeThisMessage = state.messages.where((m) => !m.isError).toList();
     final userMessage = ChatMessageEntity(role: ChatRole.user, text: text.trim());
     emit(state.copyWith(messages: [...state.messages, userMessage], sending: true));
 
@@ -59,28 +75,35 @@ class ChatCubit extends Cubit<ChatState> {
     );
 
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          messages: [
-            ...state.messages,
-            ChatMessageEntity(role: ChatRole.assistant, text: 'Lỗi: ${failure.message}'),
-          ],
-          sending: false,
-        ),
-      ),
-      (reply) => emit(
-        state.copyWith(
-          messages: [
-            ...state.messages,
-            ChatMessageEntity(
-              role: ChatRole.assistant,
-              text: reply.reply,
-              pendingBooking: reply.pendingBooking,
-            ),
-          ],
-          sending: false,
-        ),
-      ),
+      (failure) {
+        _lastFailedText = text.trim();
+        emit(
+          state.copyWith(
+            messages: [
+              ...state.messages,
+              ChatMessageEntity(role: ChatRole.assistant, text: failure.message, isError: true),
+            ],
+            sending: false,
+          ),
+        );
+      },
+      (reply) {
+        _lastFailedText = null;
+        emit(
+          state.copyWith(
+            messages: [
+              ...state.messages,
+              ChatMessageEntity(
+                role: ChatRole.assistant,
+                text: reply.reply,
+                pendingBooking: reply.pendingBooking,
+                courts: reply.courts,
+              ),
+            ],
+            sending: false,
+          ),
+        );
+      },
     );
   }
 
@@ -107,44 +130,66 @@ class ChatCubit extends Cubit<ChatState> {
     );
   }
 
+  /// Tạo lượt đặt thật cho từng ca (giống luồng chọn ca thủ công: mỗi ca 1
+  /// transaction riêng, cho phép thành công 1 phần nếu có ca vừa bị đặt).
   Future<void> _createRealBooking(
     int messageIndex,
     CourtEntity court,
     PendingBookingEntity pending,
   ) async {
-    final result = await createBookingUseCase(
-      CreateBookingParams(
-        courtId: court.id,
-        ownerId: court.ownerId,
-        date: pending.date,
-        timeSlot: pending.timeSlot,
-        pricePerSlot: court.pricePerSlot,
-      ),
-    );
+    final createdIds = <String>[];
+    final createdSlots = <String>[];
+    final failed = <String>[];
+    String? otherError;
+    for (final slot in pending.timeSlots) {
+      final result = await createBookingUseCase(
+        CreateBookingParams(
+          courtId: court.id,
+          ownerId: court.ownerId,
+          date: pending.date,
+          timeSlot: slot,
+          pricePerSlot: court.pricePerSlot,
+        ),
+      );
+      result.fold(
+        (failure) {
+          failed.add(slot);
+          if (failure is! SlotUnavailableFailure) otherError = failure.message;
+        },
+        (booking) {
+          createdIds.add(booking.id);
+          createdSlots.add(slot);
+        },
+      );
+    }
 
-    result.fold(
-      (failure) => _resolvePendingBooking(messageIndex, 'Rất tiếc, ${failure.message}.'),
-      (booking) {
-        _bookingEventNonce++;
-        emit(
-          state
-              .copyWith(
-                messages: _resolveMessage(
-                  messageIndex,
-                  'Đã giữ chỗ thành công! Mình chuyển bạn sang bước xác nhận & thanh toán nhé.',
-                ),
-                clearConfirmingIndex: true,
-                bookingEvent: BookingConfirmedEvent(
-                  court: court,
-                  date: _parseDateKey(pending.date),
-                  timeSlots: [pending.timeSlot],
-                  bookingIds: [booking.id],
-                  userId: userId,
-                  nonce: _bookingEventNonce,
-                ),
-              ),
-        );
-      },
+    if (createdIds.isEmpty) {
+      _resolvePendingBooking(
+        messageIndex,
+        otherError != null
+            ? 'Rất tiếc, $otherError.'
+            : 'Rất tiếc, ca ${failed.join(', ')} vừa có người khác giữ chỗ. Bạn muốn chọn ca khác không?',
+      );
+      return;
+    }
+    _bookingEventNonce++;
+    final note = failed.isEmpty ? '' : ' (ca ${failed.join(', ')} vừa có người đặt nên mình bỏ qua)';
+    emit(
+      state.copyWith(
+        messages: _resolveMessage(
+          messageIndex,
+          'Đã giữ chỗ ${createdSlots.join(', ')}$note! Mình chuyển bạn sang bước xác nhận & thanh toán nhé.',
+        ),
+        clearConfirmingIndex: true,
+        bookingEvent: BookingConfirmedEvent(
+          court: court,
+          date: _parseDateKey(pending.date),
+          timeSlots: createdSlots,
+          bookingIds: createdIds,
+          userId: userId,
+          nonce: _bookingEventNonce,
+        ),
+      ),
     );
   }
 

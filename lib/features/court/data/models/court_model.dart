@@ -9,6 +9,7 @@ class CourtModel extends CourtEntity {
   const CourtModel({
     required super.id,
     required super.ownerId,
+    super.ownerName,
     required super.name,
     required super.address,
     required super.latitude,
@@ -20,7 +21,10 @@ class CourtModel extends CourtEntity {
     required super.isOutdoor,
     required super.isHidden,
     required super.weeklySchedule,
+    super.closedDates,
     required super.createdAt,
+    super.ratingAverage,
+    super.ratingCount,
   });
 
   /// Every day open 06:00-22:00 — starting point for a newly created court,
@@ -38,6 +42,7 @@ class CourtModel extends CourtEntity {
     return CourtModel(
       id: id,
       ownerId: data['ownerId'] as String,
+      ownerName: data['ownerName'] as String? ?? '',
       name: data['name'] as String,
       address: data['address'] as String,
       latitude: location.latitude,
@@ -54,7 +59,12 @@ class CourtModel extends CourtEntity {
             Map<String, dynamic>.from(scheduleData[day.name] as Map),
           ),
       },
+      closedDates: List<String>.from(data['closedDates'] as List? ?? const []),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
+      // 2 field dưới không có trong Firestore — datasource gắn thêm vào
+      // `data` sau khi gom điểm từ `reviews` (xem `_withRatings`).
+      ratingAverage: (data['ratingAverage'] as num?)?.toDouble() ?? 0,
+      ratingCount: data['ratingCount'] as int? ?? 0,
     );
   }
 
@@ -69,6 +79,7 @@ class CourtModel extends CourtEntity {
   Map<String, dynamic> toFirestore() {
     return {
       'ownerId': ownerId,
+      'ownerName': ownerName,
       'name': name,
       'address': address,
       'location': GeoPoint(latitude, longitude),
@@ -79,6 +90,7 @@ class CourtModel extends CourtEntity {
       'isOutdoor': isOutdoor,
       'isHidden': isHidden,
       'weeklySchedule': encodeWeeklySchedule(weeklySchedule),
+      'closedDates': closedDates,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }

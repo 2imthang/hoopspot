@@ -68,6 +68,9 @@ class OwnerBookingsCubit extends Cubit<OwnerBookingsState> {
     _emit();
   }
 
+  /// Toàn bộ booking của Chủ sân (mọi sân, mọi trạng thái) cho màn Thống kê.
+  List<BookingEntity> get allBookings => _allBookings;
+
   void setFilter(OwnerBookingsFilter filter) {
     _filter = filter;
     _emit();
@@ -153,7 +156,8 @@ class OwnerBookingsCubit extends Cubit<OwnerBookingsState> {
         return status == BookingDisplayStatus.completed;
       case OwnerBookingsFilter.cancelled:
         return status == BookingDisplayStatus.cancelled ||
-            status == BookingDisplayStatus.refunded;
+            status == BookingDisplayStatus.refunded ||
+            status == BookingDisplayStatus.refundProcessing;
     }
   }
 

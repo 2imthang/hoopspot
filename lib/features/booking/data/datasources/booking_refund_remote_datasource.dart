@@ -27,7 +27,8 @@ class BookingRefundRemoteDataSourceImpl implements BookingRefundRemoteDataSource
     try {
       await dio.post<Map<String, dynamic>>(
         PaymentWorkerConstants.refundEndpoint,
-        data: {'userId': userId, 'bookingId': bookingId},
+        // Người hủy lấy từ Firebase ID Token (WorkerAuthInterceptor).
+        data: {'bookingId': bookingId},
       );
     } on DioException catch (e) {
       final message = dioErrorMessage(e, fallback: 'Không thể hủy booking');
@@ -44,7 +45,8 @@ class BookingRefundRemoteDataSourceImpl implements BookingRefundRemoteDataSource
     try {
       await dio.post<Map<String, dynamic>>(
         PaymentWorkerConstants.rainCancelEndpoint,
-        data: {'ownerId': ownerId, 'bookingId': bookingId},
+        // Chủ sân lấy từ Firebase ID Token (WorkerAuthInterceptor).
+        data: {'bookingId': bookingId},
       );
     } on DioException catch (e) {
       final message = dioErrorMessage(e, fallback: 'Không thể đánh dấu hủy do mưa');

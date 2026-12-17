@@ -19,7 +19,12 @@ class RefundStatusValue {
 
   static const String refunded = 'refunded';
   static const String notEligible = 'not_eligible';
+  /// Chờ Quản trị viên xử lý hoàn tiền thủ công (VD tiền về sau khi ca đã
+  /// bị người khác đặt lại — `cancelReason = slot_conflict`).
   static const String refundPending = 'refund_pending';
+
+  /// VNPay từ chối yêu cầu hoàn tiền — booking vẫn giữ nguyên, cần xử lý lại.
+  static const String refundFailed = 'refund_failed';
 }
 
 /// TASK-039 — cùng lý do với [RefundStatusValue].
@@ -28,6 +33,9 @@ class CancelReasonValue {
 
   static const String userCancel = 'user_cancel';
   static const String rain = 'rain';
+
+  /// Tiền về sau khi hết giữ chỗ mà ca đã bị người khác đặt (IPN).
+  static const String slotConflict = 'slot_conflict';
 }
 
 class BookingEntity extends Equatable {
@@ -72,6 +80,14 @@ class BookingEntity extends Equatable {
   /// Booking History (TASK-027) show *why* a booking was cancelled.
   final String? cancelReason;
 
+  /// Thông tin giao dịch do Cloudflare Worker ghi sau khi VNPay báo kết quả
+  /// (IPN) / hoàn tiền — dùng cho màn "Chi tiết lượt đặt sân".
+  final String? txnRef;
+  final String? vnpTransactionNo;
+  final DateTime? paidAt;
+  final DateTime? cancelledAt;
+  final DateTime? refundedAt;
+
   const BookingEntity({
     required this.id,
     required this.userId,
@@ -86,6 +102,11 @@ class BookingEntity extends Equatable {
     required this.createdAt,
     this.refundStatus,
     this.cancelReason,
+    this.txnRef,
+    this.vnpTransactionNo,
+    this.paidAt,
+    this.cancelledAt,
+    this.refundedAt,
   });
 
   @override
@@ -103,5 +124,10 @@ class BookingEntity extends Equatable {
     createdAt,
     refundStatus,
     cancelReason,
+    txnRef,
+    vnpTransactionNo,
+    paidAt,
+    cancelledAt,
+    refundedAt,
   ];
 }

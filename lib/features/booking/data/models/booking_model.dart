@@ -19,6 +19,11 @@ class BookingModel extends BookingEntity {
     required super.createdAt,
     super.refundStatus,
     super.cancelReason,
+    super.txnRef,
+    super.vnpTransactionNo,
+    super.paidAt,
+    super.cancelledAt,
+    super.refundedAt,
   });
 
   factory BookingModel.fromFirestore(String id, Map<String, dynamic> data) {
@@ -37,6 +42,11 @@ class BookingModel extends BookingEntity {
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       refundStatus: data['refundStatus'] as String?,
       cancelReason: data['cancelReason'] as String?,
+      txnRef: data['txnRef'] as String?,
+      vnpTransactionNo: data['vnp_TransactionNo'] as String?,
+      paidAt: (data['paidAt'] as Timestamp?)?.toDate(),
+      cancelledAt: (data['cancelledAt'] as Timestamp?)?.toDate(),
+      refundedAt: (data['refundedAt'] as Timestamp?)?.toDate(),
     );
   }
 

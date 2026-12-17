@@ -1,14 +1,14 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/utils/date_key.dart';
 import '../../../court/domain/entities/court_entity.dart';
+import '../../domain/entities/slot_lock_status.dart';
+import '../../domain/slot_rules.dart';
 import '../../domain/usecases/create_booking_usecase.dart';
 import '../../domain/usecases/get_booked_slots_usecase.dart';
 
 part 'booking_slots_state.dart';
-
-/// Length of 1 "ca" (fixed 2h slot), per functional spec 4.5.
-const _slotHours = 2;
 
 class BookingSlotsCubit extends Cubit<BookingSlotsState> {
   final CourtEntity court;
@@ -27,8 +27,12 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
     final weekday = Weekday.values[date.weekday - 1];
     final schedule = court.weeklySchedule[weekday];
 
+    if (court.isClosedOn(formatDateKey(date))) {
+      emit(BookingSlotsLoaded(date: date, allSlots: const [], takenSlots: const {}, closedNote: 'Sân nghỉ vào ngày này'));
+      return;
+    }
     if (schedule == null || !schedule.isOpen) {
-      emit(BookingSlotsLoaded(date: date, allSlots: const [], bookedSlots: const {}));
+      emit(BookingSlotsLoaded(date: date, allSlots: const [], takenSlots: const {}));
       return;
     }
 
@@ -39,7 +43,7 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
     result.fold(
       (failure) => emit(BookingSlotsError(failure.message)),
       (booked) => emit(
-        BookingSlotsLoaded(date: date, allSlots: allSlots, bookedSlots: booked.toSet()),
+        BookingSlotsLoaded(date: date, allSlots: allSlots, takenSlots: booked),
       ),
     );
   }
@@ -55,7 +59,7 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
   }
 
   bool _isUnavailable(BookingSlotsLoaded state, String slot) {
-    if (state.bookedSlots.contains(slot)) return true;
+    if (state.takenSlots.containsKey(slot)) return true;
     if (isPastSlot(state.date, slot)) return true;
     return false;
   }
@@ -63,12 +67,7 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
   /// A slot on today's date whose start time has already gone by — not
   /// selectable (spec: "Không cho đặt slot trong quá khứ"). Exposed so the
   /// UI can grey it out the same way it greys out booked slots.
-  bool isPastSlot(DateTime date, String slot) {
-    final now = DateTime.now();
-    if (!_isSameDay(date, now)) return false;
-    final startHour = int.parse(slot.split(':')[0]);
-    return startHour <= now.hour;
-  }
+  bool isPastSlot(DateTime date, String slot) => isPastSlotOn(date, slot);
 
   /// Ngày mở màn chọn ca: hôm nay nếu còn ít nhất 1 ca chưa qua giờ, nếu
   /// không (đã muộn / hôm nay đóng cửa) thì mặc định sang ngày mai — tránh
@@ -76,16 +75,13 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
   DateTime firstBookableDate([DateTime? now]) {
     final today = now ?? DateTime.now();
     final schedule = court.weeklySchedule[Weekday.values[today.weekday - 1]];
-    if (schedule != null && schedule.isOpen) {
+    if (schedule != null && schedule.isOpen && !court.isClosedOn(formatDateKey(today))) {
       final slots = _generateSlots(schedule.openTime, schedule.closeTime);
       final hasFutureSlot = slots.any((slot) => int.parse(slot.split(':')[0]) > today.hour);
       if (hasFutureSlot) return today;
     }
     return today.add(const Duration(days: 1));
   }
-
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<void> confirmBooking() async {
     final current = state;
@@ -133,7 +129,7 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
         if (failedSlots.isEmpty) {
           emit(
             current.copyWith(
-              bookedSlots: booked.toSet(),
+              takenSlots: booked,
               selectedSlots: const {},
               submitting: false,
               success: true,
@@ -144,7 +140,7 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
         } else {
           emit(
             current.copyWith(
-              bookedSlots: booked.toSet(),
+              takenSlots: booked,
               selectedSlots: current.selectedSlots.difference(failedSlots),
               submitting: false,
               message:
@@ -157,23 +153,9 @@ class BookingSlotsCubit extends Cubit<BookingSlotsState> {
     );
   }
 
-  List<String> _generateSlots(String openTime, String closeTime) {
-    final openHour = int.parse(openTime.split(':')[0]);
-    final closeHour = int.parse(closeTime.split(':')[0]);
-    final slots = <String>[];
-    for (var h = openHour; h + _slotHours <= closeHour; h += _slotHours) {
-      slots.add('${_pad(h)}:00-${_pad(h + _slotHours)}:00');
-    }
-    return slots;
-  }
-
-  String _pad(int h) => h.toString().padLeft(2, '0');
+  List<String> _generateSlots(String openTime, String closeTime) =>
+      generateDaySlots(openTime, closeTime);
 }
 
 /// `yyyy-MM-dd`, matches how `BookingEntity.date`/`slotLocks` are keyed.
-String formatDateKey(DateTime date) {
-  final y = date.year.toString().padLeft(4, '0');
-  final m = date.month.toString().padLeft(2, '0');
-  final d = date.day.toString().padLeft(2, '0');
-  return '$y-$m-$d';
-}
+String formatDateKey(DateTime date) => dateKeyOf(date);

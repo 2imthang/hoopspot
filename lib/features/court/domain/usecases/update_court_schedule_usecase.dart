@@ -17,6 +17,7 @@ class UpdateCourtScheduleUseCase
     return repository.updateCourtSchedule(
       courtId: params.courtId,
       weeklySchedule: params.weeklySchedule,
+      closedDates: params.closedDates,
     );
   }
 }
@@ -24,12 +25,14 @@ class UpdateCourtScheduleUseCase
 class UpdateCourtScheduleParams extends Equatable {
   final String courtId;
   final Map<Weekday, DaySchedule> weeklySchedule;
+  final List<String> closedDates;
 
   const UpdateCourtScheduleParams({
     required this.courtId,
     required this.weeklySchedule,
+    this.closedDates = const [],
   });
 
   @override
-  List<Object?> get props => [courtId, weeklySchedule];
+  List<Object?> get props => [courtId, weeklySchedule, closedDates];
 }

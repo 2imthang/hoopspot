@@ -23,7 +23,14 @@ class BookingSlotsError extends BookingSlotsState {
 class BookingSlotsLoaded extends BookingSlotsState {
   final DateTime date;
   final List<String> allSlots;
-  final Set<String> bookedSlots;
+
+  /// Ca đang bị chiếm và lý do: đang giữ chỗ (người khác chưa thanh toán
+  /// xong), đã đặt, hoặc Chủ sân khoá.
+  final Map<String, SlotLockStatus> takenSlots;
+
+  /// Lý do cả ngày không có ca (vd "Sân nghỉ vào ngày này"); null = dùng câu
+  /// mặc định khi lịch tuần đóng cửa.
+  final String? closedNote;
   final Set<String> selectedSlots;
   final bool submitting;
 
@@ -48,7 +55,8 @@ class BookingSlotsLoaded extends BookingSlotsState {
   const BookingSlotsLoaded({
     required this.date,
     required this.allSlots,
-    required this.bookedSlots,
+    required this.takenSlots,
+    this.closedNote,
     this.selectedSlots = const {},
     this.submitting = false,
     this.success = false,
@@ -60,7 +68,7 @@ class BookingSlotsLoaded extends BookingSlotsState {
   BookingSlotsLoaded copyWith({
     DateTime? date,
     List<String>? allSlots,
-    Set<String>? bookedSlots,
+    Map<String, SlotLockStatus>? takenSlots,
     Set<String>? selectedSlots,
     bool? submitting,
     bool success = false,
@@ -72,7 +80,8 @@ class BookingSlotsLoaded extends BookingSlotsState {
     return BookingSlotsLoaded(
       date: date ?? this.date,
       allSlots: allSlots ?? this.allSlots,
-      bookedSlots: bookedSlots ?? this.bookedSlots,
+      takenSlots: takenSlots ?? this.takenSlots,
+      closedNote: closedNote,
       selectedSlots: selectedSlots ?? this.selectedSlots,
       submitting: submitting ?? this.submitting,
       success: success,
@@ -86,7 +95,8 @@ class BookingSlotsLoaded extends BookingSlotsState {
   List<Object?> get props => [
     date,
     allSlots,
-    bookedSlots,
+    takenSlots,
+    closedNote,
     selectedSlots,
     submitting,
     success,

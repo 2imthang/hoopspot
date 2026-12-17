@@ -5,8 +5,7 @@ import '../../booking/domain/usecases/get_owner_court_bookings_usecase.dart';
 import '../../review/domain/usecases/get_court_reviews_usecase.dart';
 import '../data/datasources/court_remote_datasource.dart';
 import '../data/repositories/court_repository_impl.dart';
-import '../domain/entities/day_schedule.dart';
-import '../domain/entities/court_entity.dart' show Weekday;
+import '../domain/entities/court_entity.dart';
 import '../domain/repositories/court_repository.dart';
 import '../domain/usecases/create_court_usecase.dart';
 import '../domain/usecases/delete_court_usecase.dart';
@@ -60,11 +59,10 @@ void initCourtDependencies() {
     ),
   );
 
-  sl.registerFactoryParam<CourtScheduleCubit, String, Map<Weekday, DaySchedule>>(
-    (courtId, initialSchedule) => CourtScheduleCubit(
-      courtId: courtId,
+  sl.registerFactoryParam<CourtScheduleCubit, CourtEntity, void>(
+    (court, _) => CourtScheduleCubit(
+      court: court,
       updateCourtScheduleUseCase: sl(),
-      initialSchedule: initialSchedule,
     ),
   );
 }

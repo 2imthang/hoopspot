@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/services/user_position.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../court/domain/entities/court_entity.dart';
 import '../../../favorite/presentation/widgets/favorite_button.dart';
@@ -83,6 +84,14 @@ class CourtCard extends StatelessWidget {
                           },
                         ),
                       ),
+                      if (court.ratingCount > 0) ...[
+                        Icon(Icons.star, size: 16, color: AppColors.ratingStarFg(context)),
+                        const SizedBox(width: 2),
+                        Text(
+                          '${court.ratingAverage.toStringAsFixed(1)} (${court.ratingCount})',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                       if (court.isOutdoor) ...[
                         const SizedBox(width: 8),
                         _OutdoorChip(),

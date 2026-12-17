@@ -4,6 +4,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../domain/entities/court_entity.dart';
 import '../../domain/entities/day_schedule.dart';
 import '../bloc/court_schedule_cubit.dart';
+import '../widgets/closed_dates_section.dart';
 
 const _dayLabels = {
   Weekday.mon: 'Thứ Hai',
@@ -24,10 +25,7 @@ class CourtSchedulePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => sl<CourtScheduleCubit>(
-        param1: court.id,
-        param2: court.weeklySchedule,
-      ),
+      create: (_) => sl<CourtScheduleCubit>(param1: court),
       child: _CourtScheduleView(courtName: court.name),
     );
   }
@@ -106,6 +104,13 @@ class _CourtScheduleView extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                       ],
+                      const SizedBox(height: 8),
+                      ClosedDatesSection(
+                        closedDates: state.closedDates,
+                        onAdd: context.read<CourtScheduleCubit>().addClosedDate,
+                        onRemove: context.read<CourtScheduleCubit>().removeClosedDate,
+                      ),
+                      const SizedBox(height: 16),
                     ],
                   ),
                 ),

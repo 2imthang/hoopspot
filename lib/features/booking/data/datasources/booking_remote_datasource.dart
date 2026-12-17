@@ -4,6 +4,7 @@ import '../../../../core/constants/firestore_collections.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/network_error_mapper.dart';
 import '../../domain/entities/booking_entity.dart';
+import '../../domain/entities/slot_lock_status.dart';
 import '../models/booking_model.dart';
 
 abstract class BookingRemoteDataSource {
@@ -15,12 +16,20 @@ abstract class BookingRemoteDataSource {
     required int pricePerSlot,
   });
 
-  /// Time slots on [courtId] + [date] that are still actually taken —
-  /// a `slotLocks` doc whose 10-minute hold already expired is treated as
-  /// free again, exactly like the anti-double-booking transaction does.
-  Future<List<String>> getBookedSlots({
+  /// Các ca của [courtId] + [date] đang bị chiếm và trạng thái khoá — dùng
+  /// đúng quy tắc của transaction chống trùng ([isSlotLockActive]).
+  Future<Map<String, SlotLockStatus>> getBookedSlots({
     required String courtId,
     required String date,
+  });
+
+  /// Chủ sân khoá ([blocked] = true) hoặc mở lại 1 ca không cho khách đặt.
+  /// Chạy trong transaction để không khoá đè lên ca vừa có người giữ chỗ.
+  Future<void> setSlotBlocked({
+    required String courtId,
+    required String date,
+    required String timeSlot,
+    required bool blocked,
   });
 
   Stream<List<BookingModel>> watchBookingsStatus(List<String> bookingIds);
@@ -75,6 +84,13 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   String _slotLockId(String courtId, String date, String timeSlot) =>
       '${courtId}_${date}_$timeSlot';
 
+  bool _isLockActive(Map<String, dynamic> lock, DateTime now) =>
+      isSlotLockActive(
+        status: lock['status'] as String?,
+        expiresAt: (lock['expiresAt'] as Timestamp?)?.toDate(),
+        now: now,
+      );
+
   @override
   Future<BookingModel> createBooking({
     required String courtId,
@@ -108,20 +124,10 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
         final now = DateTime.now();
         final lockSnap = await tx.get(slotLockRef);
 
-        if (lockSnap.exists) {
-          final lockData = lockSnap.data()!;
-          final lockStatus = lockData['status'] as String;
-          final lockExpiresAt = (lockData['expiresAt'] as Timestamp?)
-              ?.toDate();
-          final holdExpired =
-              lockStatus == BookingStatus.pendingPayment.name &&
-              lockExpiresAt != null &&
-              lockExpiresAt.isBefore(now);
-          // Confirmed bookings never expire; a pending hold blocks the slot
-          // only until its 10-minute `expiresAt` passes.
-          if (!holdExpired) {
-            return null;
-          }
+        // Ca đã thanh toán/bị Chủ sân khoá luôn chiếm; giữ chỗ chỉ chiếm tới
+        // khi hết 10 phút; ca đã hủy được đặt lại (xem slot_lock_status.dart).
+        if (lockSnap.exists && _isLockActive(lockSnap.data()!, now)) {
+          return null;
         }
 
         final newBooking = BookingModel(
@@ -170,7 +176,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   }
 
   @override
-  Future<List<String>> getBookedSlots({
+  Future<Map<String, SlotLockStatus>> getBookedSlots({
     required String courtId,
     required String date,
   }) async {
@@ -181,22 +187,53 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
           .get();
 
       final now = DateTime.now();
-      final bookedSlots = <String>[];
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final status = data['status'] as String;
-        final expiresAt = (data['expiresAt'] as Timestamp?)?.toDate();
-        final holdExpired =
-            status == BookingStatus.pendingPayment.name &&
-            expiresAt != null &&
-            expiresAt.isBefore(now);
-        if (!holdExpired) {
-          bookedSlots.add(data['timeSlot'] as String);
-        }
-      }
-      return bookedSlots;
+      return {
+        for (final doc in snapshot.docs)
+          if (_isLockActive(doc.data(), now))
+            doc.data()['timeSlot'] as String:
+                slotLockStatusOf(doc.data()['status'] as String?)!,
+      };
     } on FirebaseException catch (e) {
       final message = firebaseErrorMessage(e, fallback: 'Không thể tải danh sách khung giờ');
+      if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
+      throw ServerException(message: message);
+    }
+  }
+
+  @override
+  Future<void> setSlotBlocked({
+    required String courtId,
+    required String date,
+    required String timeSlot,
+    required bool blocked,
+  }) async {
+    final ownerId = _currentUserId;
+    final ref = _slotLocks.doc(_slotLockId(courtId, date, timeSlot));
+    try {
+      final ok = await firestore.runTransaction<bool>((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data();
+        final status = slotLockStatusOf(data?['status'] as String?);
+        if (blocked) {
+          // Chỉ khoá được ca đang trống (giống quy tắc chống trùng).
+          if (data != null && _isLockActive(data, DateTime.now())) return false;
+        } else if (status != SlotLockStatus.blocked) {
+          return false; // chỉ mở được ca do chủ sân khoá
+        }
+        tx.set(ref, {
+          'courtId': courtId,
+          'date': date,
+          'timeSlot': timeSlot,
+          'status': blocked ? SlotLockStatus.blocked.name : SlotLockStatus.cancelled.name,
+          'blockedBy': ownerId,
+          'bookingId': null,
+          'expiresAt': null,
+        });
+        return true;
+      });
+      if (!ok) throw const SlotUnavailableException();
+    } on FirebaseException catch (e) {
+      final message = firebaseErrorMessage(e, fallback: 'Không thể cập nhật khung giờ');
       if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
       throw ServerException(message: message);
     }

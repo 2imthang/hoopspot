@@ -154,7 +154,8 @@ class BookingHistoryCubit extends Cubit<BookingHistoryState> {
         return status == BookingDisplayStatus.completed;
       case BookingHistoryFilter.cancelled:
         return status == BookingDisplayStatus.cancelled ||
-            status == BookingDisplayStatus.refunded;
+            status == BookingDisplayStatus.refunded ||
+            status == BookingDisplayStatus.refundProcessing;
     }
   }
 

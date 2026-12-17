@@ -1,49 +1,60 @@
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index';
+import { AuthError, verifyIdToken } from '../src/lib/firebase-auth';
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 
-// Các test ở đây chỉ kiểm tra phần logic thuần (validation, verify chữ ký)
-// không cần gọi Firestore/Google thật. Phần xác minh "có thật sự tạo được
-// payment + URL hợp lệ, IPN có thật sự cập nhật đúng booking không" được
-// verify trực tiếp qua `wrangler dev` + curl với dữ liệu Firestore thật (xem
-// ghi chú trong hoopspot_progress_tracker.md) — đáng tin hơn nhiều so với
-// giả lập, vì đây đụng tới 2 API bên thứ 3 thật (VNPay, Google OAuth2).
+// Các test ở đây chỉ kiểm tra phần logic thuần (xác thực, validation, verify
+// chữ ký) không cần gọi Firestore/VNPay thật. Luồng có dữ liệu thật được
+// kiểm tra qua `wrangler dev` + app/script với Firestore thật.
+
+async function call(path: string, init?: RequestInit): Promise<Response> {
+	const request = new IncomingRequest(`http://example.com${path}`, init);
+	const ctx = createExecutionContext();
+	const response = await worker.fetch(request, env, ctx);
+	await waitOnExecutionContext(ctx);
+	return response;
+}
+
+function postJson(body: unknown, token?: string): RequestInit {
+	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+	if (token) headers.Authorization = `Bearer ${token}`;
+	return { method: 'POST', headers, body: JSON.stringify(body) };
+}
 
 describe('unknown routes', () => {
 	it('404s on anything other than the known routes', async () => {
-		const request = new IncomingRequest('http://example.com/');
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-		expect(response.status).toBe(404);
+		expect((await call('/')).status).toBe(404);
 	});
 });
 
-describe('POST /create-payment-url', () => {
-	it('400s when required fields are missing', async () => {
-		const request = new IncomingRequest('http://example.com/create-payment-url', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ userId: 'u1' }),
-		});
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-		expect(response.status).toBe(400);
+// Mọi API do app gọi đều phải có Firebase ID Token hợp lệ — không còn tin
+// userId/ownerId trong body.
+describe.each(['/create-payment-url', '/refund', '/rain-cancel', '/assistant-chat'])('POST %s authentication', (path) => {
+	it('401s when the Authorization header is missing, even if body has a userId', async () => {
+		const res = await call(path, postJson({ userId: 'victim-uid', bookingIds: ['b1'], bookingId: 'b1', history: [], message: 'hi' }));
+		expect(res.status).toBe(401);
+		expect(((await res.json()) as { code: string }).code).toBe('unauthenticated');
+	});
+
+	it('401s when the token is not a JWT', async () => {
+		const res = await call(path, postJson({ bookingId: 'b1' }, 'not-a-token'));
+		expect(res.status).toBe(401);
+	});
+
+	it('401s when the token is a forged JWT (unknown signing key)', async () => {
+		const forged = await signJwt(await newKeyPair(), 'forged-kid', basePayload());
+		const res = await call(path, postJson({ bookingId: 'b1' }, forged));
+		expect(res.status).toBe(401);
 	});
 });
 
 describe('GET /vnpay-ipn', () => {
 	it('rejects a call with a wrong/missing vnp_SecureHash before touching Firestore', async () => {
-		const request = new IncomingRequest(
-			'http://example.com/vnpay-ipn?vnp_TxnRef=FAKE&vnp_Amount=20000000&vnp_ResponseCode=00&vnp_TransactionStatus=00&vnp_SecureHash=deadbeef',
+		const response = await call(
+			'/vnpay-ipn?vnp_TxnRef=FAKE&vnp_Amount=20000000&vnp_ResponseCode=00&vnp_TransactionStatus=00&vnp_SecureHash=deadbeef',
 		);
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-
 		expect(response.status).toBe(200);
 		const body = (await response.json()) as { RspCode: string; Message: string };
 		expect(body.RspCode).toBe('97');
@@ -51,54 +62,81 @@ describe('GET /vnpay-ipn', () => {
 	});
 });
 
-describe('POST /refund', () => {
-	it('400s when required fields are missing', async () => {
-		const request = new IncomingRequest('http://example.com/refund', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ userId: 'u1' }),
-		});
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-		expect(response.status).toBe(400);
+// --- verifyIdToken với khoá RSA tự sinh (thay cho khoá thật của Google) ---
+
+const PROJECT = 'hoop-spot-e5d61';
+
+function basePayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+	const now = Math.floor(Date.now() / 1000);
+	return { iss: `https://securetoken.google.com/${PROJECT}`, aud: PROJECT, sub: 'uid-123', iat: now - 10, exp: now + 3600, ...overrides };
+}
+
+function b64url(data: ArrayBuffer | Uint8Array | string): string {
+	const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+	let bin = '';
+	bytes.forEach((b) => (bin += String.fromCharCode(b)));
+	return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function newKeyPair(): Promise<CryptoKeyPair> {
+	return (await crypto.subtle.generateKey(
+		{ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+		true,
+		['sign', 'verify'],
+	)) as CryptoKeyPair;
+}
+
+async function signJwt(pair: CryptoKeyPair, kid: string, payload: Record<string, unknown>): Promise<string> {
+	const head = b64url(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' }));
+	const body = b64url(JSON.stringify(payload));
+	const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
+	return `${head}.${body}.${b64url(sig)}`;
+}
+
+describe('verifyIdToken', () => {
+	it('returns the uid for a valid token', async () => {
+		const pair = await newKeyPair();
+		const token = await signJwt(pair, 'k1', basePayload());
+		await expect(verifyIdToken(token, PROJECT, async () => new Map([['k1', pair.publicKey]]))).resolves.toBe('uid-123');
 	});
 
-	it('404s when the booking does not exist', async () => {
-		const request = new IncomingRequest('http://example.com/refund', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ userId: 'u1', bookingId: 'does-not-exist-' + Date.now() }),
-		});
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-		expect(response.status).toBe(404);
+	it.each([
+		['expired', { exp: Math.floor(Date.now() / 1000) - 3600 }],
+		['wrong audience', { aud: 'other-project' }],
+		['wrong issuer', { iss: 'https://evil.example.com' }],
+		['missing uid', { sub: '' }],
+	])('rejects a %s token', async (_, overrides) => {
+		const pair = await newKeyPair();
+		const token = await signJwt(pair, 'k1', basePayload(overrides));
+		await expect(verifyIdToken(token, PROJECT, async () => new Map([['k1', pair.publicKey]]))).rejects.toBeInstanceOf(AuthError);
+	});
+
+	it('rejects a token signed by a different key', async () => {
+		const real = await newKeyPair();
+		const attacker = await newKeyPair();
+		const token = await signJwt(attacker, 'k1', basePayload());
+		await expect(verifyIdToken(token, PROJECT, async () => new Map([['k1', real.publicKey]]))).rejects.toBeInstanceOf(AuthError);
+	});
+
+	it('rejects a token whose payload was tampered after signing', async () => {
+		const pair = await newKeyPair();
+		const [h, , s] = (await signJwt(pair, 'k1', basePayload())).split('.');
+		const tampered = `${h}.${b64url(JSON.stringify(basePayload({ sub: 'someone-else' })))}.${s}`;
+		await expect(verifyIdToken(tampered, PROJECT, async () => new Map([['k1', pair.publicKey]]))).rejects.toBeInstanceOf(AuthError);
 	});
 });
 
-describe('POST /rain-cancel', () => {
-	it('400s when required fields are missing', async () => {
-		const request = new IncomingRequest('http://example.com/rain-cancel', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ownerId: 'o1' }),
-		});
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-		expect(response.status).toBe(400);
-	});
+import { isLockActive } from '../src/slotLocks';
 
-	it('404s when the booking does not exist', async () => {
-		const request = new IncomingRequest('http://example.com/rain-cancel', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ownerId: 'o1', bookingId: 'does-not-exist-' + Date.now() }),
-		});
-		const ctx = createExecutionContext();
-		const response = await worker.fetch(request, env, ctx);
-		await waitOnExecutionContext(ctx);
-		expect(response.status).toBe(404);
+describe('isLockActive (khoá ca còn chiếm hay không)', () => {
+	const now = Date.parse('2026-12-20T10:00:00Z');
+	it.each([
+		['confirmed', undefined, true],
+		['blocked', undefined, true],
+		['pendingPayment', '2026-12-20T10:05:00Z', true],
+		['pendingPayment', '2026-12-20T09:55:00Z', false],
+		['cancelled', undefined, false],
+	])('%s (expiresAt=%s) -> %s', (status, expiresAt, expected) => {
+		expect(isLockActive({ status, expiresAt }, now)).toBe(expected);
 	});
 });

@@ -9,4 +9,9 @@ class ApiConstants {
 
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 15);
+
+  /// Trợ lý ảo có thể gọi Gemini nhiều vòng (tối đa 5 vòng Function
+  /// Calling) — đo thực nghiệm mất 5–35 giây, nên cần chờ lâu hơn request
+  /// thường, tránh báo nhầm "mất mạng" khi thực ra chỉ là trả lời chậm.
+  static const Duration assistantReceiveTimeout = Duration(seconds: 60);
 }

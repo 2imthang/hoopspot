@@ -36,7 +36,7 @@ class OwnerRevenueStats extends Equatable {
       final status = booking.displayStatus(nowUtc);
       if (status == BookingDisplayStatus.confirmed) upcomingSlots++;
       if (!booking.date.startsWith(monthKey)) continue;
-      if (_isKeptMoney(booking, status)) {
+      if (isKeptMoney(booking, status)) {
         revenue += booking.pricePerSlot;
         paidSlots++;
       }
@@ -48,7 +48,7 @@ class OwnerRevenueStats extends Equatable {
     );
   }
 
-  static bool _isKeptMoney(BookingEntity booking, BookingDisplayStatus status) {
+  static bool isKeptMoney(BookingEntity booking, BookingDisplayStatus status) {
     switch (status) {
       case BookingDisplayStatus.confirmed:
       case BookingDisplayStatus.completed:
@@ -58,6 +58,7 @@ class OwnerRevenueStats extends Equatable {
       case BookingDisplayStatus.awaitingPayment:
       case BookingDisplayStatus.expired:
       case BookingDisplayStatus.refunded:
+      case BookingDisplayStatus.refundProcessing:
         return false;
     }
   }

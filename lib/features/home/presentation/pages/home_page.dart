@@ -8,6 +8,7 @@ import '../../../../core/usecase/usecase.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
+import '../../../admin/presentation/pages/admin_dashboard_page.dart';
 import '../../../admin/presentation/pages/owner_approval_page.dart';
 import '../../../assistant/presentation/pages/assistant_chat_page.dart';
 import '../../../admin/presentation/pages/transactions_page.dart';
@@ -92,7 +93,7 @@ class _HomeViewState extends State<_HomeView> {
 
   List<String> get _tabs {
     if (_isAdmin) {
-      return ['Duyệt Chủ sân', 'Quản lý', 'Giao dịch', 'Cá nhân'];
+      return ['Tổng quan', 'Duyệt Chủ sân', 'Quản lý', 'Giao dịch', 'Cá nhân'];
     }
     // Chủ sân giữ 5 tab cho đỡ chật: "Yêu thích"/"Thông báo" ít dùng với
     // vai trò này nên chuyển vào trang Cá nhân (xem [_ownerProfileItems]).
@@ -107,6 +108,7 @@ class _HomeViewState extends State<_HomeView> {
   List<IconData> get _tabIcons {
     if (_isAdmin) {
       return [
+        Icons.dashboard_outlined,
         Icons.fact_check_outlined,
         Icons.manage_accounts_outlined,
         Icons.receipt_long_outlined,
@@ -238,6 +240,8 @@ class _HomeViewState extends State<_HomeView> {
         return const OwnerCourtsPage();
       case 'Booking':
         return OwnerBookingsPage(ownerId: widget.user.uid);
+      case 'Tổng quan':
+        return const AdminDashboardPage();
       case 'Duyệt Chủ sân':
         return const OwnerApprovalPage();
       case 'Quản lý':

@@ -213,9 +213,10 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, void>> setUserLocked({
     required String uid,
     required bool locked,
+    String? reason,
   }) async {
     try {
-      await remoteDataSource.setUserLocked(uid: uid, locked: locked);
+      await remoteDataSource.setUserLocked(uid: uid, locked: locked, reason: reason);
       return const Right(null);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));

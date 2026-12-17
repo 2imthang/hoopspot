@@ -24,8 +24,9 @@ class PaymentRemoteDataSourceImpl implements PaymentRemoteDataSource {
     try {
       final response = await dio.post<Map<String, dynamic>>(
         PaymentWorkerConstants.createPaymentUrlEndpoint,
+        // Không gửi userId: Worker lấy danh tính từ Firebase ID Token
+        // (xem WorkerAuthInterceptor).
         data: {
-          'userId': userId,
           'bookingIds': bookingIds,
           'returnUrl': PaymentWorkerConstants.returnUrl,
         },

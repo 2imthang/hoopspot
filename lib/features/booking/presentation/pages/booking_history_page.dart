@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/layout_constants.dart';
 import '../../../../core/di/injection_container.dart';
-import '../../../../core/utils/currency_formatter.dart';
+import '../widgets/booking_history_card.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
@@ -10,7 +10,6 @@ import '../../../payment/presentation/pages/payment_page.dart';
 import '../../../review/presentation/pages/write_review_page.dart';
 import '../../domain/entities/booking_display_status.dart';
 import '../bloc/booking_history_cubit.dart';
-import '../widgets/booking_status_badge.dart';
 
 /// TASK-027 — nhúng vào tab "Lịch sử" của [HomePage] (không phải màn hình
 /// riêng, giống cách tab "Trang chủ" nhúng thẳng nội dung Home).
@@ -71,7 +70,10 @@ class _BookingHistoryView extends StatelessWidget {
 
   Widget _buildBody(BuildContext context, BookingHistoryState state) {
     if (state is BookingHistoryLoading) {
-      return SkeletonList(itemBuilder: () => const SkeletonListCard(), spacing: 12);
+      return SkeletonList(
+        itemBuilder: () => const SkeletonListCard(),
+        spacing: 12,
+      );
     }
     if (state is BookingHistoryError) {
       return ErrorState(
@@ -87,16 +89,22 @@ class _BookingHistoryView extends StatelessWidget {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, LayoutConstants.fabClearance),
+      padding: const EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        LayoutConstants.fabClearance,
+      ),
       itemCount: loaded.items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final item = loaded.items[index];
-        return _BookingCard(
+        return BookingHistoryCard(
           item: item,
           cancelling: loaded.cancellingBookingId == item.booking.id,
-          onCancel: () =>
-              context.read<BookingHistoryCubit>().cancelBooking(item.booking.id),
+          onCancel: () => context.read<BookingHistoryCubit>().cancelBooking(
+            item.booking.id,
+          ),
           onResumePayment: () => _resumePayment(context, item, loaded.items),
           onWriteReview: () async {
             final cubit = context.read<BookingHistoryCubit>();
@@ -137,7 +145,8 @@ void _resumePayment(
   if (bookingIds.isEmpty) return;
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => PaymentPage(userId: booking.userId, bookingIds: bookingIds),
+      builder: (_) =>
+          PaymentPage(userId: booking.userId, bookingIds: bookingIds),
     ),
   );
 }
@@ -183,114 +192,3 @@ class _FilterRow extends StatelessWidget {
   }
 }
 
-class _BookingCard extends StatelessWidget {
-  final BookingHistoryItem item;
-  final bool cancelling;
-  final VoidCallback onCancel;
-  final VoidCallback onWriteReview;
-  final VoidCallback onResumePayment;
-
-  const _BookingCard({
-    required this.item,
-    required this.cancelling,
-    required this.onCancel,
-    required this.onWriteReview,
-    required this.onResumePayment,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final booking = item.booking;
-    final status = booking.displayStatus();
-    final canCancel = status == BookingDisplayStatus.confirmed;
-    final canReview = status == BookingDisplayStatus.completed && !item.hasReviewed;
-    final canPay = status == BookingDisplayStatus.awaitingPayment;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  'Sân ${item.courtName}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              BookingStatusBadge(booking: booking),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${_formatDate(booking.date)} · ${booking.timeSlot} · ${formatVnd(booking.pricePerSlot)}/ca',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (canPay) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Giữ chỗ tới ${_formatTime(booking.expiresAt!)} — quá giờ chưa thanh toán sẽ tự hủy.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: onResumePayment,
-                child: const Text('Thanh toán tiếp'),
-              ),
-            ),
-          ],
-          if (canCancel) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: cancelling ? null : onCancel,
-                child: cancelling
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Hủy đặt sân'),
-              ),
-            ),
-          ],
-          if (canReview) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: onWriteReview,
-                child: const Text('Viết đánh giá'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  String _formatTime(DateTime time) {
-    final local = time.toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(local.hour)}:${two(local.minute)}';
-  }
-
-  String _formatDate(String yyyyMMdd) {
-    final parts = yyyyMMdd.split('-');
-    return '${parts[2]}/${parts[1]}/${parts[0]}';
-  }
-}

@@ -11,7 +11,11 @@ class SetUserLockedUseCase implements UseCase<void, SetUserLockedParams> {
 
   @override
   Future<Either<Failure, void>> call(SetUserLockedParams params) {
-    return repository.setUserLocked(uid: params.uid, locked: params.locked);
+    return repository.setUserLocked(
+      uid: params.uid,
+      locked: params.locked,
+      reason: params.reason,
+    );
   }
 }
 
@@ -19,8 +23,11 @@ class SetUserLockedParams extends Equatable {
   final String uid;
   final bool locked;
 
-  const SetUserLockedParams({required this.uid, required this.locked});
+  /// Bắt buộc khi khóa, bỏ trống khi mở khóa.
+  final String? reason;
+
+  const SetUserLockedParams({required this.uid, required this.locked, this.reason});
 
   @override
-  List<Object?> get props => [uid, locked];
+  List<Object?> get props => [uid, locked, reason];
 }

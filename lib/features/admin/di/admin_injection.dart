@@ -4,11 +4,14 @@ import '../domain/usecases/approve_owner_usecase.dart';
 import '../domain/usecases/get_all_courts_usecase.dart';
 import '../domain/usecases/get_all_transactions_usecase.dart';
 import '../domain/usecases/get_manageable_users_usecase.dart';
+import '../domain/usecases/manage_reviews_usecases.dart';
 import '../domain/usecases/reject_owner_usecase.dart';
 import '../domain/usecases/set_court_hidden_usecase.dart';
 import '../domain/usecases/set_user_locked_usecase.dart';
 import '../domain/usecases/watch_pending_owners_usecase.dart';
+import '../presentation/bloc/admin_dashboard_cubit.dart';
 import '../presentation/bloc/manage_courts_cubit.dart';
+import '../presentation/bloc/manage_reviews_cubit.dart';
 import '../presentation/bloc/manage_users_cubit.dart';
 import '../presentation/bloc/owner_approval_cubit.dart';
 import '../presentation/bloc/transactions_cubit.dart';
@@ -27,6 +30,23 @@ void initAdminDependencies() {
   sl.registerLazySingleton(() => GetAllCourtsUseCase(sl()));
   sl.registerLazySingleton(() => SetCourtHiddenUseCase(sl()));
   sl.registerLazySingleton(() => GetAllTransactionsUseCase(sl()));
+  sl.registerLazySingleton(() => GetRecentReviewsUseCase(sl()));
+  sl.registerLazySingleton(() => SetReviewHiddenUseCase(sl()));
+  sl.registerFactory(
+    () => AdminDashboardCubit(
+      getManageableUsersUseCase: sl(),
+      watchPendingOwnersUseCase: sl(),
+      getAllCourtsUseCase: sl(),
+      getAllTransactionsUseCase: sl(),
+    ),
+  );
+  sl.registerFactory(
+    () => ManageReviewsCubit(
+      getRecentReviewsUseCase: sl(),
+      setReviewHiddenUseCase: sl(),
+      getAllCourtsUseCase: sl(),
+    ),
+  );
 
   sl.registerFactory(
     () => OwnerApprovalCubit(

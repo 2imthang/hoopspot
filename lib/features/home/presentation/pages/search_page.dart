@@ -9,6 +9,7 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../../court/presentation/pages/court_detail_page.dart';
 import '../bloc/search_cubit.dart';
 import '../widgets/court_card.dart';
+import '../widgets/search_sort_bar.dart';
 
 class SearchPage extends StatelessWidget {
   final String initialQuery;
@@ -164,21 +165,14 @@ class _SearchViewState extends State<_SearchView> {
           );
         }
         final results = state.filteredCourts;
-        if (results.isEmpty) {
-          return const EmptyState(
-            message: 'Không có sân phù hợp, thử nới lỏng bộ lọc',
-            icon: Icons.search_off_outlined,
-          );
-        }
         return ListView(
           children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                '${results.length} kết quả',
-                style: Theme.of(context).textTheme.titleMedium,
+            SearchSortBar(resultCount: results.length, state: state),
+            if (results.isEmpty)
+              const EmptyState(
+                message: 'Không có sân phù hợp, thử nới lỏng bộ lọc',
+                icon: Icons.search_off_outlined,
               ),
-            ),
             ...results.map(
               (court) => CourtCard(
                 court: court,

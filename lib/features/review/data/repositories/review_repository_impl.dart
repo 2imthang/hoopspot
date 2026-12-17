@@ -55,4 +55,30 @@ class ReviewRepositoryImpl implements ReviewRepository {
       return Left(ServerFailure(e.message));
     }
   }
+
+  @override
+  Future<Either<Failure, List<ReviewEntity>>> getRecentReviews() async {
+    try {
+      return Right(await remoteDataSource.getRecentReviews());
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> setReviewHidden({
+    required String reviewId,
+    required bool isHidden,
+  }) async {
+    try {
+      await remoteDataSource.setReviewHidden(reviewId: reviewId, isHidden: isHidden);
+      return const Right(null);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    }
+  }
 }

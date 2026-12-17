@@ -5,4 +5,14 @@
 	"observability": {
 		"enabled": true,
 	},
+	// Giới hạn tần suất gọi Trợ lý ảo theo từng uid (Cloudflare Rate Limiting
+	// binding): tối đa 10 câu hỏi / 60 giây — chặn spam làm cạn hạn mức
+	// Gemini API miễn phí.
+	"ratelimits": [
+		{
+			"name": "ASSISTANT_RATE_LIMITER",
+			"namespace_id": "1001",
+			"simple": { "limit": 10, "period": 60 },
+		},
+	],
 }

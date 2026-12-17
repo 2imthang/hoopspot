@@ -10,7 +10,7 @@ import '../presentation/bloc/chat_cubit.dart';
 
 void initAssistantDependencies() {
   sl.registerLazySingleton<AssistantRemoteDataSource>(
-    () => AssistantRemoteDataSourceImpl(sl<DioClient>().dio),
+    () => AssistantRemoteDataSourceImpl(sl<DioClient>().dio, sl()),
   );
   sl.registerLazySingleton<AssistantRepository>(
     () => AssistantRepositoryImpl(sl()),

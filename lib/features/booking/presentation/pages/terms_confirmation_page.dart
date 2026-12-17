@@ -126,6 +126,12 @@ class _BookingSummaryCard extends StatelessWidget {
           const SizedBox(height: 12),
           _SummaryRow(label: 'Ngày', value: _formattedDate),
           _SummaryRow(label: 'Giờ', value: timeSlots.join(', ')),
+          _SummaryRow(label: 'Giá mỗi ca (2 giờ)', value: formatVnd(court.pricePerSlot)),
+          _SummaryRow(
+            label: 'Số ca',
+            value: '${timeSlots.length} × ${formatVnd(court.pricePerSlot)}',
+          ),
+          const Divider(height: 20),
           _SummaryRow(
             label: 'Tổng tiền',
             value: formatVnd(totalAmount),
@@ -194,7 +200,7 @@ class _PolicyCard extends StatelessWidget {
       'Hủy trong vòng 6 tiếng trước giờ chơi: không hoàn tiền.',
       if (isOutdoor)
         'Nếu chủ sân báo hủy do mưa (sân ngoài trời): hoàn tiền tự động 100%, không phụ thuộc thời điểm.',
-      'Slot đặt được giữ trong 10 phút — quá thời gian này chưa thanh toán sẽ tự động hủy.',
+      'Ca đặt được giữ trong 10 phút — quá thời gian này chưa thanh toán sẽ tự động hủy.',
       'Vui lòng có mặt đúng giờ, trễ quá 15 phút sân có thể bị hủy.',
     ];
 

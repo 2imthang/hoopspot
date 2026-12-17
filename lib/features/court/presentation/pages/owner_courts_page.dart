@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../booking/presentation/pages/owner_slot_block_page.dart';
 import '../../../../core/constants/layout_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -8,6 +9,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/court_entity.dart';
+import '../../domain/entities/court_open_status.dart';
 import '../../domain/entities/day_schedule.dart';
 import '../bloc/owner_courts_cubit.dart';
 import 'court_form_page.dart';
@@ -129,21 +131,11 @@ class _OwnerCourtCard extends StatelessWidget {
 
   const _OwnerCourtCard({required this.court, required this.busy, required this.onEdit});
 
-  DateTime get _nowVn => DateTime.now().toUtc().add(const Duration(hours: 7));
+  bool get _isOpenNow => court.isOpenAt(DateTime.now());
 
-  DaySchedule? get _todaySchedule =>
-      court.weeklySchedule[Weekday.values[_nowVn.weekday - 1]];
-
-  bool get _isOpenNow {
-    final today = _todaySchedule;
-    if (today == null || !today.isOpen) return false;
-    final nowMinutes = _nowVn.hour * 60 + _nowVn.minute;
-    return nowMinutes >= _toMinutes(today.openTime) && nowMinutes < _toMinutes(today.closeTime);
-  }
-
-  int _toMinutes(String hhmm) {
-    final parts = hhmm.split(':');
-    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+  DaySchedule? get _todaySchedule {
+    final vn = DateTime.now().toUtc().add(const Duration(hours: 7));
+    return court.weeklySchedule[Weekday.values[vn.weekday - 1]];
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
@@ -253,6 +245,15 @@ class _OwnerCourtCard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Khóa khung giờ',
+                icon: const Icon(Icons.lock_clock_outlined),
+                onPressed: busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => OwnerSlotBlockPage(court: court)),
+                      ),
               ),
               TextButton(
                 onPressed: busy ? null : onEdit,

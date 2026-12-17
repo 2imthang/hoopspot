@@ -70,6 +70,7 @@ abstract class AuthRepository {
   Future<Either<Failure, void>> setUserLocked({
     required String uid,
     required bool locked,
+    String? reason,
   });
 
   /// Màn "Hồ sơ cá nhân" (functional-spec 4.2) — sửa tên/SĐT/ảnh đại diện.

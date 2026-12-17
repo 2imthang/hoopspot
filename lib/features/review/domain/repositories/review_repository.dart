@@ -16,4 +16,8 @@ abstract class ReviewRepository {
   Future<Either<Failure, List<ReviewEntity>>> getCourtReviews(String courtId);
 
   Future<Either<Failure, Set<String>>> getMyReviewedBookingIds(String userId);
+
+  Future<Either<Failure, List<ReviewEntity>>> getRecentReviews();
+
+  Future<Either<Failure, void>> setReviewHidden({required String reviewId, required bool isHidden});
 }

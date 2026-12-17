@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import '../../features/admin/di/admin_injection.dart';
@@ -22,7 +23,7 @@ final GetIt sl = GetIt.instance;
 /// datasources/repositories/usecases/blocs from its own `di` entry point,
 /// called from here once that feature exists.
 Future<void> initDependencies() async {
-  sl.registerLazySingleton<DioClient>(() => DioClient());
+  sl.registerLazySingleton<DioClient>(() => DioClient(sl<FirebaseAuth>()));
   sl.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(),
   );

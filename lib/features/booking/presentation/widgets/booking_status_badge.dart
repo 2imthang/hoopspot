@@ -25,6 +25,7 @@ class BookingStatusBadge extends StatelessWidget {
     BookingDisplayStatus.completed => 'Hoàn thành',
     BookingDisplayStatus.cancelled => 'Đã hủy',
     BookingDisplayStatus.refunded => 'Đã hoàn tiền',
+    BookingDisplayStatus.refundProcessing => 'Đang xử lý hoàn tiền',
   };
 
   @override
@@ -38,6 +39,7 @@ class BookingStatusBadge extends StatelessWidget {
       BookingDisplayStatus.completed => theme.colorScheme.primary,
       BookingDisplayStatus.cancelled => theme.colorScheme.error,
       BookingDisplayStatus.refunded => AppColors.infoFg(context),
+      BookingDisplayStatus.refundProcessing => AppColors.warningFg(context),
     };
 
     return Container(

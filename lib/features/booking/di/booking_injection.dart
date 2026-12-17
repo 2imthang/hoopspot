@@ -12,12 +12,17 @@ import '../domain/usecases/create_booking_usecase.dart';
 import '../domain/usecases/get_booked_slots_usecase.dart';
 import '../domain/usecases/get_owner_court_bookings_usecase.dart';
 import '../domain/usecases/rain_cancel_booking_usecase.dart';
+import '../domain/usecases/set_slot_blocked_usecase.dart';
 import '../domain/usecases/watch_bookings_status_usecase.dart';
 import '../domain/usecases/watch_my_bookings_usecase.dart';
 import '../domain/usecases/watch_owner_bookings_usecase.dart';
 import '../presentation/bloc/booking_history_cubit.dart';
 import '../presentation/bloc/booking_slots_cubit.dart';
 import '../presentation/bloc/owner_bookings_cubit.dart';
+import '../presentation/bloc/owner_revenue_cubit.dart';
+import '../presentation/bloc/owner_slot_block_cubit.dart';
+import '../domain/entities/booking_entity.dart';
+import '../../court/domain/usecases/get_owner_courts_usecase.dart';
 
 void initBookingDependencies() {
   sl.registerLazySingleton<BookingRemoteDataSource>(
@@ -38,6 +43,20 @@ void initBookingDependencies() {
   sl.registerLazySingleton(() => GetOwnerCourtBookingsUseCase(sl()));
   sl.registerLazySingleton(() => WatchOwnerBookingsUseCase(sl()));
   sl.registerLazySingleton(() => RainCancelBookingUseCase(sl()));
+  sl.registerLazySingleton(() => SetSlotBlockedUseCase(sl()));
+  sl.registerFactoryParam<OwnerRevenueCubit, List<BookingEntity>, void>(
+    (bookings, _) => OwnerRevenueCubit(
+      bookings: bookings,
+      getOwnerCourtsUseCase: sl<GetOwnerCourtsUseCase>(),
+    ),
+  );
+  sl.registerFactoryParam<OwnerSlotBlockCubit, CourtEntity, void>(
+    (court, _) => OwnerSlotBlockCubit(
+      court: court,
+      getBookedSlotsUseCase: sl(),
+      setSlotBlockedUseCase: sl(),
+    ),
+  );
 
   sl.registerFactoryParam<BookingSlotsCubit, CourtEntity, void>(
     (court, _) => BookingSlotsCubit(

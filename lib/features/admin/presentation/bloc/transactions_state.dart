@@ -1,10 +1,15 @@
 part of 'transactions_cubit.dart';
 
-enum TransactionFilter { all, success, refunded }
+enum TransactionFilter { all, success, refunded, refundIssue, failed }
 
 /// Trạng thái giao dịch suy ra từ `BookingEntity.status`/`refundStatus` —
 /// xem doc comment [TransactionsCubit._deriveStatus].
-enum TransactionStatus { success, refunded, failed }
+/// - success: đã thu tiền (kể cả hủy sát giờ không được hoàn).
+/// - refunded: đã hoàn tiền thành công qua VNPay.
+/// - refundPending: chờ Quản trị viên xử lý hoàn tiền (VD xung đột ca).
+/// - refundFailed: VNPay từ chối hoàn tiền.
+/// - failed: thanh toán không thành công, chưa thu tiền.
+enum TransactionStatus { success, refunded, refundPending, refundFailed, failed }
 
 class TransactionItem extends Equatable {
   final BookingEntity booking;

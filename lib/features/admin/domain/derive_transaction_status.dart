@@ -20,6 +20,10 @@ import '../presentation/bloc/transactions_cubit.dart';
 ///   không được hoàn (hoặc hoàn lỗi) — vẫn tính là giao dịch thành công,
 ///   đúng 3 trạng thái mockup có (không thêm trạng thái thứ 4).
 TransactionStatus deriveTransactionStatus(BookingEntity booking) {
+  // Hoàn tiền chưa xong được xét trước: booking có thể vẫn `confirmed`
+  // (VNPay từ chối hoàn) hoặc đã `cancelled` (xung đột ca chờ xử lý).
+  if (booking.refundStatus == RefundStatusValue.refundFailed) return TransactionStatus.refundFailed;
+  if (booking.refundStatus == RefundStatusValue.refundPending) return TransactionStatus.refundPending;
   if (booking.status != BookingStatus.cancelled) return TransactionStatus.success;
   if (booking.refundStatus == RefundStatusValue.refunded) return TransactionStatus.refunded;
   if (booking.refundStatus == null && booking.cancelReason == null) {

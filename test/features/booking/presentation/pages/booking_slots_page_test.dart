@@ -5,6 +5,7 @@ import 'package:hoop_spot/core/di/injection_container.dart';
 import 'package:hoop_spot/core/error/failures.dart';
 import 'package:hoop_spot/core/utils/currency_formatter.dart';
 import 'package:hoop_spot/features/booking/domain/entities/booking_entity.dart';
+import 'package:hoop_spot/features/booking/domain/entities/slot_lock_status.dart';
 import 'package:hoop_spot/features/booking/domain/repositories/booking_repository.dart';
 import 'package:hoop_spot/features/booking/domain/usecases/create_booking_usecase.dart';
 import 'package:hoop_spot/features/booking/domain/usecases/get_booked_slots_usecase.dart';
@@ -129,12 +130,20 @@ class _FakeBookingRepository implements BookingRepository {
   _FakeBookingRepository({this.bookedSlots = const []});
 
   @override
-  Future<Either<Failure, List<String>>> getBookedSlots({
+  Future<Either<Failure, Map<String, SlotLockStatus>>> getBookedSlots({
     required String courtId,
     required String date,
   }) async {
-    return Right(bookedSlots);
+    return Right({for (final s in bookedSlots) s: SlotLockStatus.confirmed});
   }
+
+  @override
+  Future<Either<Failure, Unit>> setSlotBlocked({
+    required String courtId,
+    required String date,
+    required String timeSlot,
+    required bool blocked,
+  }) async => const Right(unit);
 
   @override
   Future<Either<Failure, BookingEntity>> createBooking({

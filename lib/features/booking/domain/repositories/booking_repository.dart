@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
 import '../entities/booking_entity.dart';
+import '../entities/slot_lock_status.dart';
 
 abstract class BookingRepository {
   /// Creates a booking for the given (courtId, date, timeSlot), holding it
@@ -15,11 +16,19 @@ abstract class BookingRepository {
     required int pricePerSlot,
   });
 
-  /// Time slots on [courtId] + [date] that are still actually taken — a
-  /// slot whose 10-minute payment hold already expired counts as free.
-  Future<Either<Failure, List<String>>> getBookedSlots({
+  /// Các ca của [courtId] + [date] đang bị chiếm, kèm lý do (đang giữ chỗ /
+  /// đã đặt / chủ sân khoá) — ca hết hạn giữ chỗ hoặc đã hủy coi như trống.
+  Future<Either<Failure, Map<String, SlotLockStatus>>> getBookedSlots({
     required String courtId,
     required String date,
+  });
+
+  /// Chủ sân khoá / mở lại 1 ca ([blocked]).
+  Future<Either<Failure, Unit>> setSlotBlocked({
+    required String courtId,
+    required String date,
+    required String timeSlot,
+    required bool blocked,
   });
 
   /// Real-time updates for [bookingIds] — used by the Payment screen

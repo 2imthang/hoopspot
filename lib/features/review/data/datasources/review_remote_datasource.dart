@@ -16,6 +16,11 @@ abstract class ReviewRemoteDataSource {
   Future<List<ReviewModel>> getCourtReviews(String courtId);
 
   Future<Set<String>> getMyReviewedBookingIds(String userId);
+
+  /// Quản trị viên: đánh giá mới nhất trên toàn hệ thống (kể cả đã ẩn).
+  Future<List<ReviewModel>> getRecentReviews();
+
+  Future<void> setReviewHidden({required String reviewId, required bool isHidden});
 }
 
 class ReviewRemoteDataSourceImpl implements ReviewRemoteDataSource {
@@ -65,13 +70,40 @@ class ReviewRemoteDataSourceImpl implements ReviewRemoteDataSource {
       final snapshot = await _reviews
           .where('courtId', isEqualTo: courtId)
           .orderBy('createdAt', descending: true)
-          .limit(20)
+          .limit(30)
           .get();
+      // Lọc ẩn ở client: đánh giá cũ không có field `isHidden` nên không
+      // dùng được `where('isHidden', isEqualTo: false)`.
       return snapshot.docs
           .map((doc) => ReviewModel.fromFirestore(doc.id, doc.data()))
+          .where((review) => !review.isHidden)
+          .take(20)
           .toList();
     } on FirebaseException catch (e) {
       final message = firebaseErrorMessage(e, fallback: 'Không thể tải đánh giá');
+      if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
+      throw ServerException(message: message);
+    }
+  }
+
+  @override
+  Future<List<ReviewModel>> getRecentReviews() async {
+    try {
+      final snapshot = await _reviews.orderBy('createdAt', descending: true).limit(100).get();
+      return snapshot.docs.map((doc) => ReviewModel.fromFirestore(doc.id, doc.data())).toList();
+    } on FirebaseException catch (e) {
+      final message = firebaseErrorMessage(e, fallback: 'Không thể tải đánh giá');
+      if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
+      throw ServerException(message: message);
+    }
+  }
+
+  @override
+  Future<void> setReviewHidden({required String reviewId, required bool isHidden}) async {
+    try {
+      await _reviews.doc(reviewId).update({'isHidden': isHidden});
+    } on FirebaseException catch (e) {
+      final message = firebaseErrorMessage(e, fallback: 'Không thể cập nhật đánh giá');
       if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
       throw ServerException(message: message);
     }

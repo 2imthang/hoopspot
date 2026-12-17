@@ -73,15 +73,22 @@ void main() {
       expect(result, TransactionStatus.success);
     });
 
-    test('cancelled + refundStatus=refund_pending -> vẫn tính thành công (VNPay refund lỗi, không phải thanh toán lỗi)', () {
+    test('cancelled + refundStatus=refund_pending -> chờ xử lý hoàn tiền (xung đột ca)', () {
       final result = deriveTransactionStatus(
         booking(
           status: BookingStatus.cancelled,
           refundStatus: 'refund_pending',
-          cancelReason: 'user_cancel',
+          cancelReason: 'slot_conflict',
         ),
       );
-      expect(result, TransactionStatus.success);
+      expect(result, TransactionStatus.refundPending);
+    });
+
+    test('confirmed + refundStatus=refund_failed -> hoàn tiền thất bại (VNPay từ chối)', () {
+      final result = deriveTransactionStatus(
+        booking(status: BookingStatus.confirmed, refundStatus: 'refund_failed'),
+      );
+      expect(result, TransactionStatus.refundFailed);
     });
   });
 }

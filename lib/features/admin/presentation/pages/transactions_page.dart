@@ -147,7 +147,9 @@ class _FilterRow extends StatelessWidget {
   static const _labels = {
     TransactionFilter.all: 'Tất cả',
     TransactionFilter.success: 'Thành công',
-    TransactionFilter.refunded: 'Hoàn tiền',
+    TransactionFilter.refunded: 'Đã hoàn tiền',
+    TransactionFilter.refundIssue: 'Hoàn tiền chưa xong',
+    TransactionFilter.failed: 'Thanh toán lỗi',
   };
 
   @override
@@ -265,8 +267,10 @@ class _StatusBadge extends StatelessWidget {
   ) => switch (status) {
     TransactionStatus.success => ('Thành công', AppColors.successFg(context)),
     TransactionStatus.refunded => ('Đã hoàn tiền', AppColors.infoFg(context)),
+    TransactionStatus.refundPending => ('Chờ xử lý hoàn tiền', AppColors.warningFg(context)),
+    TransactionStatus.refundFailed => ('Hoàn tiền thất bại', Theme.of(context).colorScheme.error),
     TransactionStatus.failed => (
-      'Thất bại',
+      'Thanh toán lỗi',
       Theme.of(context).colorScheme.error,
     ),
   };

@@ -9,6 +9,7 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../bloc/owner_bookings_cubit.dart';
 import '../widgets/booking_status_badge.dart';
+import 'owner_revenue_page.dart';
 import '../widgets/owner_stats_card.dart';
 import 'rain_cancel_confirmation_page.dart';
 
@@ -76,7 +77,16 @@ class _OwnerBookingsView extends StatelessWidget {
             if (state is OwnerBookingsLoaded) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: OwnerStatsCard(stats: state.stats),
+                child: OwnerStatsCard(
+                  stats: state.stats,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OwnerRevenuePage(
+                        bookings: context.read<OwnerBookingsCubit>().allBookings,
+                      ),
+                    ),
+                  ),
+                ),
               ),
               if (state.courtNames.length > 1)
                 _CourtPicker(

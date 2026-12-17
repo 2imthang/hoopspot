@@ -51,7 +51,7 @@ abstract class AuthRemoteDataSource {
 
   Future<List<UserModel>> getManageableUsers();
 
-  Future<void> setUserLocked({required String uid, required bool locked});
+  Future<void> setUserLocked({required String uid, required bool locked, String? reason});
 
   Future<UserModel> updateProfile({
     required String displayName,
@@ -288,9 +288,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> setUserLocked({required String uid, required bool locked}) async {
+  Future<void> setUserLocked({required String uid, required bool locked, String? reason}) async {
     await firestore.collection(FirestoreCollections.users).doc(uid).update({
       'status': (locked ? UserStatus.locked : UserStatus.active).name,
+      'lockReason': locked ? reason : null,
     });
   }
 

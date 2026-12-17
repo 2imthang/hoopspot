@@ -10,6 +10,7 @@ class ReviewModel extends ReviewEntity {
     required super.rating,
     required super.comment,
     required super.createdAt,
+    super.isHidden,
   });
 
   factory ReviewModel.fromFirestore(String id, Map<String, dynamic> data) {
@@ -21,6 +22,7 @@ class ReviewModel extends ReviewEntity {
       rating: data['rating'] as int,
       comment: data['comment'] as String,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
+      isHidden: data['isHidden'] as bool? ?? false,
     );
   }
 

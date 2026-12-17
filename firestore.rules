@@ -83,13 +83,43 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // One doc per (courtId, date, timeSlot) — the "unique constraint" the
-    // anti-double-booking transaction in TASK-015 reads/writes atomically.
-    // Any signed-in user may read/write it: the real protection is that a
-    // slotLock alone is useless without a matching `bookings` doc, which is
-    // still locked down by the rule above.
+    // Khoá ca: 1 document cho mỗi (courtId, date, timeSlot) — "ràng buộc duy
+    // nhất" mà transaction chống đặt trùng đọc/ghi nguyên tử. Luật dưới đây
+    // kiểm tra lại cùng quy tắc ở phía máy chủ, nên app bị sửa đổi cũng không
+    // ghi đè được ca người khác đã giữ/đã đặt:
+    // - Chỉ được chiếm 1 ca đang TRỐNG: chưa có khoá, khoá đã hủy, hoặc giữ
+    //   chỗ đã quá hạn (expiresAt < now). Ca `confirmed`/`blocked` hoặc
+    //   đang giữ chỗ còn hạn thì không ai ghi đè được.
+    // - Người chơi giữ chỗ (`pendingPayment`): phải kèm booking của chính
+    //   họ được tạo trong CÙNG transaction (getAfter).
+    // - Chủ sân khoá/mở khoá ca (`blocked`/`cancelled`) chỉ trên sân của
+    //   mình, và chỉ mở được ca do chính chủ sân khoá.
+    // - `confirmed` chỉ do Worker ghi (quyền quản trị, không qua luật này).
     match /slotLocks/{slotId} {
-      allow read, create, update: if request.auth != null;
+      function slotIsFree() {
+        return resource == null
+          || resource.data.status == 'cancelled'
+          || (resource.data.status == 'pendingPayment' && resource.data.expiresAt < request.time);
+      }
+      function isCourtOwner() {
+        return get(/databases/$(database)/documents/courts/$(request.resource.data.courtId)).data.ownerId == request.auth.uid;
+      }
+      function validPlayerHold() {
+        return request.resource.data.status == 'pendingPayment'
+          && slotIsFree()
+          && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid;
+      }
+      function validOwnerBlock() {
+        return request.resource.data.status == 'blocked' && isCourtOwner() && slotIsFree();
+      }
+      function validOwnerUnblock() {
+        return request.resource.data.status == 'cancelled' && isCourtOwner()
+          && resource != null && resource.data.status == 'blocked';
+      }
+
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && (validPlayerHold() || validOwnerBlock() || validOwnerUnblock());
       allow delete: if false;
     }
 
@@ -127,7 +157,12 @@ service cloud.firestore {
         && request.resource.data.comment.size() <= 500
         && get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid
         && get(/databases/$(database)/documents/bookings/$(bookingId)).data.status == 'confirmed';
-      allow update, delete: if false;
+      // Quản trị viên chỉ được bật/tắt `isHidden` (ẩn đánh giá không phù
+      // hợp), không sửa được nội dung hay số sao.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isHidden'])
+        && request.resource.data.isHidden is bool;
+      allow delete: if false;
     }
   }
 }

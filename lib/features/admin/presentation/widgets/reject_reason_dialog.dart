@@ -3,15 +3,38 @@ import 'package:flutter/material.dart';
 /// Khớp mockup `docs/screens/dialog reject.png`. Trả về lý do (String) nếu
 /// Admin bấm "Gửi từ chối", null nếu bấm Hủy/đóng ngoài dialog. Nút "Gửi từ
 /// chối" chỉ bật khi có nội dung — bắt buộc nhập lý do theo spec 4.12.
-Future<String?> showRejectReasonDialog(BuildContext context) {
+///
+/// Dùng lại cho "Lý do khóa tài khoản" bằng cách truyền chữ khác vào.
+Future<String?> showRejectReasonDialog(
+  BuildContext context, {
+  String title = 'Lý do từ chối',
+  String hint = 'Bắt buộc nhập lý do để Chủ sân biết cách khắc phục.',
+  String placeholder = 'Nhập lý do từ chối...',
+  String confirmLabel = 'Gửi từ chối',
+}) {
   return showDialog<String>(
     context: context,
-    builder: (context) => const _RejectReasonDialog(),
+    builder: (context) => _RejectReasonDialog(
+      title: title,
+      hint: hint,
+      placeholder: placeholder,
+      confirmLabel: confirmLabel,
+    ),
   );
 }
 
 class _RejectReasonDialog extends StatefulWidget {
-  const _RejectReasonDialog();
+  final String title;
+  final String hint;
+  final String placeholder;
+  final String confirmLabel;
+
+  const _RejectReasonDialog({
+    required this.title,
+    required this.hint,
+    required this.placeholder,
+    required this.confirmLabel,
+  });
 
   @override
   State<_RejectReasonDialog> createState() => _RejectReasonDialogState();
@@ -39,13 +62,13 @@ class _RejectReasonDialogState extends State<_RejectReasonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Lý do từ chối'),
+      title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bắt buộc nhập lý do để Chủ sân biết cách khắc phục.',
+            widget.hint,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -55,8 +78,8 @@ class _RejectReasonDialogState extends State<_RejectReasonDialog> {
             controller: _controller,
             maxLines: 3,
             autofocus: true,
-            decoration: const InputDecoration(
-              hintText: 'Nhập lý do từ chối...',
+            decoration: InputDecoration(
+              hintText: widget.placeholder,
               border: OutlineInputBorder(),
             ),
           ),
@@ -71,7 +94,7 @@ class _RejectReasonDialogState extends State<_RejectReasonDialog> {
           onPressed: _hasText
               ? () => Navigator.of(context).pop(_controller.text.trim())
               : null,
-          child: const Text('Gửi từ chối'),
+          child: Text(widget.confirmLabel),
         ),
       ],
     );

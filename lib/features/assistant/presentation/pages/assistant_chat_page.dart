@@ -2,11 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection_container.dart';
-import '../../../../core/utils/currency_formatter.dart';
 import '../../../booking/presentation/pages/terms_confirmation_page.dart';
-import '../../domain/entities/chat_message_entity.dart';
-import '../../domain/entities/pending_booking_entity.dart';
 import '../bloc/chat_cubit.dart';
+import '../widgets/chat_bubbles.dart';
 
 /// Trợ lý ảo (Google Gemini API + Function Calling) — chat văn bản, không
 /// có giọng nói (đúng phạm vi đề cương: "ngôn ngữ tự nhiên" ở đây là chữ,
@@ -93,23 +91,26 @@ class _ChatViewState extends State<_ChatView> {
                     controller: _scrollController,
                     padding: const EdgeInsets.all(16),
                     itemCount: state.messages.length,
-                    itemBuilder: (context, index) => _MessageBubble(
+                    itemBuilder: (context, index) => ChatMessageBubble(
                       message: state.messages[index],
                       confirming: state.confirmingIndex == index,
+                      isLastError: index == state.messages.length - 1,
                       onConfirm: () => context.read<ChatCubit>().confirmBooking(index),
                       onCancel: () => context.read<ChatCubit>().cancelBooking(index),
+                      onRetry: () => context.read<ChatCubit>().retryLast(),
                     ),
                   ),
                 ),
                 if (state.sending)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),
-                    child: SizedBox(
-                      height: 16,
-                      width: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: Text('Trợ lý đang tra cứu dữ liệu…'),
                   ),
+                if (state.messages.length == 1 && !state.sending)
+                  _SuggestionChips(onTap: (text) {
+                    context.read<ChatCubit>().sendMessage(text);
+                    _scrollToBottom();
+                  }),
                 _buildInputBar(context, state),
               ],
             );
@@ -157,128 +158,31 @@ class _ChatViewState extends State<_ChatView> {
   }
 }
 
-/// Gemini trả lời kèm markdown `**in đậm**` — chat bubble là text thuần,
-/// không cần cả package markdown chỉ để in đậm 1 kiểu, nên tự tách bằng
-/// regex đơn giản thay vì thêm dependency.
-List<TextSpan> _parseBoldMarkdown(String text, TextStyle baseStyle) {
-  final boldPattern = RegExp(r'\*\*(.+?)\*\*');
-  final spans = <TextSpan>[];
-  var lastEnd = 0;
-  for (final match in boldPattern.allMatches(text)) {
-    if (match.start > lastEnd) {
-      spans.add(TextSpan(text: text.substring(lastEnd, match.start), style: baseStyle));
-    }
-    spans.add(
-      TextSpan(text: match.group(1), style: baseStyle.copyWith(fontWeight: FontWeight.bold)),
-    );
-    lastEnd = match.end;
-  }
-  if (lastEnd < text.length) {
-    spans.add(TextSpan(text: text.substring(lastEnd), style: baseStyle));
-  }
-  return spans;
-}
+/// Gợi ý câu hỏi mẫu khi mới mở trợ lý, giúp người dùng biết hỏi gì.
+class _SuggestionChips extends StatelessWidget {
+  final ValueChanged<String> onTap;
 
-class _MessageBubble extends StatelessWidget {
-  final ChatMessageEntity message;
-  final bool confirming;
-  final VoidCallback onConfirm;
-  final VoidCallback onCancel;
+  const _SuggestionChips({required this.onTap});
 
-  const _MessageBubble({
-    required this.message,
-    required this.confirming,
-    required this.onConfirm,
-    required this.onCancel,
-  });
+  static const _samples = [
+    'Tìm sân gần tôi dưới 200k',
+    'Sân trong nhà có bãi đỗ xe',
+    'So sánh các sân được đánh giá cao',
+    'Lịch đặt sân sắp tới của tôi',
+    'Chính sách hủy sân thế nào?',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isUser = message.role == ChatRole.user;
-
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
         children: [
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-            decoration: BoxDecoration(
-              color: isUser ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: RichText(
-              text: TextSpan(
-                children: _parseBoldMarkdown(
-                  message.text,
-                  TextStyle(
-                    color: isUser ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (message.pendingBooking != null && !message.pendingBookingResolved)
-            _PendingBookingCard(
-              booking: message.pendingBooking!,
-              confirming: confirming,
-              onConfirm: onConfirm,
-              onCancel: onCancel,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PendingBookingCard extends StatelessWidget {
-  final PendingBookingEntity booking;
-  final bool confirming;
-  final VoidCallback onConfirm;
-  final VoidCallback onCancel;
-
-  const _PendingBookingCard({
-    required this.booking,
-    required this.confirming,
-    required this.onConfirm,
-    required this.onCancel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 8),
-      padding: const EdgeInsets.all(14),
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(booking.courtName, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text('${booking.date} · ${booking.timeSlot}'),
-          Text(formatVnd(booking.pricePerSlot)),
-          const SizedBox(height: 8),
-          if (confirming)
-            const Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)))
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(onPressed: onCancel, child: const Text('Huỷ')),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(onPressed: onConfirm, child: const Text('Xác nhận đặt')),
-                ),
-              ],
+          for (final text in _samples)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(label: Text(text), onPressed: () => onTap(text)),
             ),
         ],
       ),

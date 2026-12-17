@@ -1,6 +1,7 @@
 import type { ServiceAccount } from '../lib/google-auth';
 import { getFirestoreAccessToken } from '../lib/google-auth';
 import { buildWrite, commitWrites, getDocument } from '../lib/firestore';
+import { bookingSlotRef, buildLockWrites, type BookingSlotRef } from '../slotLocks';
 import { verifyVnpaySignature } from '../vnpay';
 
 interface Env {
@@ -50,7 +51,25 @@ export async function handleVnpayIpn(url: URL, env: Env): Promise<Response> {
 	const isSuccess = params['vnp_ResponseCode'] === '00' && params['vnp_TransactionStatus'] === '00';
 	const bookingIds = (payment.bookingIds as string[]) ?? [];
 
+	// Đọc lại từng booking để biết ca nào cần chuyển khoá sang trạng thái cuối.
+	const slotRefs: BookingSlotRef[] = [];
+	for (const bookingId of bookingIds) {
+		const booking = await getDocument(projectId, accessToken, `bookings/${bookingId}`);
+		if (booking) slotRefs.push(bookingSlotRef(bookingId, booking));
+	}
+	// Thành công -> khoá ca vĩnh viễn; thất bại -> nhả ca ngay, không chờ hết 10 phút.
+	const locks = await buildLockWrites(projectId, accessToken, slotRefs, isSuccess ? 'confirmed' : 'cancelled');
+	// Trường hợp hiếm: tiền về SAU khi hết giữ chỗ và ca đã bị người khác đặt
+	// lại. Không được xác nhận trùng -> hủy booking này, đánh dấu chờ hoàn tiền
+	// để Quản trị viên thấy trong "Giao dịch" và xử lý.
+	const conflicted = new Set(isSuccess ? locks.conflicts : []);
+	// Lưu kèm vào booking để người chơi xem "Chi tiết thanh toán" (client
+	// không có quyền đọc `payments`).
+	const paidAt = new Date();
+	const vnpTransactionNo = params['vnp_TransactionNo'] ?? '';
+
 	await commitWrites(projectId, accessToken, [
+		...locks.writes,
 		buildWrite(
 			projectId,
 			`payments/${txnRef}`,
@@ -65,13 +84,20 @@ export async function handleVnpayIpn(url: URL, env: Env): Promise<Response> {
 			['status', 'vnp_TransactionNo', 'vnp_PayDate'],
 		),
 		...bookingIds.map((bookingId) =>
-			buildWrite(
-				projectId,
-				`bookings/${bookingId}`,
-				// `txnRef` trỏ ngược lại payment gốc — TASK-025 cần để tra vnp_TransactionNo/vnp_PayDate khi hoàn tiền.
-				isSuccess ? { status: 'confirmed', txnRef } : { status: 'cancelled' },
-				isSuccess ? ['status', 'txnRef'] : ['status'],
-			),
+			conflicted.has(bookingId)
+				? buildWrite(
+						projectId,
+						`bookings/${bookingId}`,
+						{ status: 'cancelled', txnRef, paidAt, vnp_TransactionNo: vnpTransactionNo, refundStatus: 'refund_pending', cancelReason: 'slot_conflict' },
+						['status', 'txnRef', 'paidAt', 'vnp_TransactionNo', 'refundStatus', 'cancelReason'],
+					)
+				: buildWrite(
+						projectId,
+						`bookings/${bookingId}`,
+						// `txnRef` trỏ ngược lại payment gốc — TASK-025 cần để tra vnp_TransactionNo/vnp_PayDate khi hoàn tiền.
+						isSuccess ? { status: 'confirmed', txnRef, paidAt, vnp_TransactionNo: vnpTransactionNo } : { status: 'cancelled' },
+						isSuccess ? ['status', 'txnRef', 'paidAt', 'vnp_TransactionNo'] : ['status'],
+					),
 		),
 	]);
 

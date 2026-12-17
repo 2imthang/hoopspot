@@ -198,6 +198,17 @@ class _AccountStatusView extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
             textAlign: TextAlign.center,
           ),
+          if (user.lockReason?.isNotEmpty == true) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Lý do: ${user.lockReason}',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ];
       case UserStatus.active:
         return const [];

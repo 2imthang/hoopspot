@@ -18,6 +18,10 @@ class ReviewEntity extends Equatable {
   final String comment;
   final DateTime createdAt;
 
+  /// Quản trị viên ẩn đánh giá không phù hợp — không hiện ở trang sân và
+  /// không tính vào điểm trung bình.
+  final bool isHidden;
+
   const ReviewEntity({
     required this.id,
     required this.courtId,
@@ -26,8 +30,20 @@ class ReviewEntity extends Equatable {
     required this.rating,
     required this.comment,
     required this.createdAt,
+    this.isHidden = false,
   });
 
+  ReviewEntity copyWith({bool? isHidden}) => ReviewEntity(
+    id: id,
+    courtId: courtId,
+    userId: userId,
+    userName: userName,
+    rating: rating,
+    comment: comment,
+    createdAt: createdAt,
+    isHidden: isHidden ?? this.isHidden,
+  );
+
   @override
-  List<Object?> get props => [id, courtId, userId, userName, rating, comment, createdAt];
+  List<Object?> get props => [id, courtId, userId, userName, rating, comment, createdAt, isHidden];
 }

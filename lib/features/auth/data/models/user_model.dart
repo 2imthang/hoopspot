@@ -12,6 +12,7 @@ class UserModel extends UserEntity {
     required super.role,
     required super.status,
     super.rejectReason,
+    super.lockReason,
     super.avatarUrl,
     required super.createdAt,
   });
@@ -25,6 +26,7 @@ class UserModel extends UserEntity {
       role: UserRole.values.byName(data['role'] as String),
       status: UserStatus.values.byName(data['status'] as String),
       rejectReason: data['rejectReason'] as String?,
+      lockReason: data['lockReason'] as String?,
       avatarUrl: data['avatarUrl'] as String?,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
     );
@@ -38,6 +40,7 @@ class UserModel extends UserEntity {
       'role': role.name,
       'status': status.name,
       'rejectReason': rejectReason,
+      'lockReason': lockReason,
       'avatarUrl': avatarUrl,
       'createdAt': Timestamp.fromDate(createdAt),
     };

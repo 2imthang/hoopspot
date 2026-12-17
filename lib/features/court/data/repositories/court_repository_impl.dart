@@ -93,11 +93,13 @@ class CourtRepositoryImpl implements CourtRepository {
   Future<Either<Failure, CourtEntity>> updateCourtSchedule({
     required String courtId,
     required Map<Weekday, DaySchedule> weeklySchedule,
+    required List<String> closedDates,
   }) async {
     try {
       final court = await remoteDataSource.updateCourtSchedule(
         courtId: courtId,
         weeklySchedule: weeklySchedule,
+        closedDates: closedDates,
       );
       return Right(court);
     } on NetworkException catch (e) {

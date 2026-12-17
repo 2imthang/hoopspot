@@ -29,41 +29,68 @@ class ManageUsersCubit extends Cubit<ManageUsersState> {
     );
   }
 
+  void setQuery(String query) {
+    final current = state;
+    if (current is ManageUsersLoaded) emit(current.copyWith(query: query, clearMessage: true));
+  }
+
+  void setRoleFilter(UserRole? role) {
+    final current = state;
+    if (current is ManageUsersLoaded) {
+      emit(current.copyWith(roleFilter: role, clearRoleFilter: role == null, clearMessage: true));
+    }
+  }
+
+  void setStatusFilter(UserStatus? status) {
+    final current = state;
+    if (current is ManageUsersLoaded) {
+      emit(current.copyWith(statusFilter: status, clearStatusFilter: status == null, clearMessage: true));
+    }
+  }
+
+  /// Khóa ([reason] bắt buộc) hoặc mở khóa ([reason] = null).
   /// Optimistic: đổi UI ngay, rollback nếu Firestore ghi lỗi.
-  Future<void> toggleLock(UserEntity user) async {
+  Future<void> setLocked(UserEntity user, {required bool locked, String? reason}) async {
     final current = state;
     if (current is! ManageUsersLoaded) return;
 
-    final wasLocked = user.status == UserStatus.locked;
-    final locked = !wasLocked;
     emit(
       current.copyWith(
-        users: _replaceStatus(current.users, user.uid, locked),
+        users: _replace(current.users, user.uid, locked, reason),
         busyUid: user.uid,
         clearMessage: true,
       ),
     );
 
     final result = await setUserLockedUseCase(
-      SetUserLockedParams(uid: user.uid, locked: locked),
+      SetUserLockedParams(uid: user.uid, locked: locked, reason: reason),
     );
     result.fold(
       (failure) => emit(
         (state as ManageUsersLoaded).copyWith(
-          users: _replaceStatus(current.users, user.uid, wasLocked),
+          users: current.users,
           clearBusy: true,
           message: failure.message,
         ),
       ),
-      (_) => emit((state as ManageUsersLoaded).copyWith(clearBusy: true)),
+      (_) => emit(
+        (state as ManageUsersLoaded).copyWith(
+          clearBusy: true,
+          message: locked ? 'Đã khóa tài khoản ${user.displayName}' : 'Đã mở khóa ${user.displayName}',
+        ),
+      ),
     );
   }
 
-  List<UserEntity> _replaceStatus(List<UserEntity> users, String uid, bool locked) {
+  List<UserEntity> _replace(List<UserEntity> users, String uid, bool locked, String? reason) {
     return users
         .map(
           (u) => u.uid == uid
-              ? u.copyWith(status: locked ? UserStatus.locked : UserStatus.active)
+              ? u.copyWith(
+                  status: locked ? UserStatus.locked : UserStatus.active,
+                  lockReason: reason,
+                  clearLockReason: !locked,
+                )
               : u,
         )
         .toList();

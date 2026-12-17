@@ -17,7 +17,7 @@ type FirestoreValue =
 	| { arrayValue: { values: FirestoreValue[] } }
 	| { nullValue: null };
 
-interface FirestoreDoc {
+export interface FirestoreDoc {
 	id: string;
 	fields: Record<string, unknown>;
 }
@@ -126,12 +126,7 @@ export interface EqualityFilter {
  * `:runQuery` của Firestore REST API thay cho SDK (worker không chạy được
  * SDK Node của Firebase). Trả về id + field đã decode sẵn, bỏ qua document
  * rỗng (runQuery trả 1 dòng rỗng ở cuối stream). */
-export async function runQuery(
-	projectId: string,
-	accessToken: string,
-	collectionId: string,
-	filters: EqualityFilter[] = [],
-): Promise<FirestoreDoc[]> {
+function buildWhere(filters: EqualityFilter[]): Record<string, unknown> | undefined {
 	const fieldFilters = filters.map((f) => ({
 		fieldFilter: {
 			field: { fieldPath: f.field },
@@ -139,14 +134,17 @@ export async function runQuery(
 			value: encodeValue(f.value),
 		},
 	}));
+	if (fieldFilters.length === 0) return undefined;
+	return fieldFilters.length === 1 ? fieldFilters[0] : { compositeFilter: { op: 'AND', filters: fieldFilters } };
+}
 
-	const where =
-		fieldFilters.length === 0
-			? undefined
-			: fieldFilters.length === 1
-				? fieldFilters[0]
-				: { compositeFilter: { op: 'AND', filters: fieldFilters } };
-
+export async function runQuery(
+	projectId: string,
+	accessToken: string,
+	collectionId: string,
+	filters: EqualityFilter[] = [],
+): Promise<FirestoreDoc[]> {
+	const where = buildWhere(filters);
 	const res = await fetch(`${FIRESTORE_BASE}/projects/${projectId}/databases/(default)/documents:runQuery`, {
 		method: 'POST',
 		headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -166,4 +164,37 @@ export async function runQuery(
 			const doc = row.document!;
 			return { id: doc.name.split('/').pop()!, fields: decodeFields(doc.fields) };
 		});
+}
+
+/**
+ * Truy vấn tổng hợp (count + sum) — Firestore chỉ tính khoảng 1 lượt đọc cho
+ * mỗi 1000 bản ghi được gộp, thay vì 1 lượt đọc cho MỖI document như runQuery.
+ * Dùng để tính điểm đánh giá trung bình mà không phải tải toàn bộ reviews.
+ */
+export async function runCountSum(
+	projectId: string,
+	accessToken: string,
+	collectionId: string,
+	filters: EqualityFilter[],
+	sumField: string,
+): Promise<{ count: number; sum: number }> {
+	const where = buildWhere(filters);
+	const res = await fetch(`${FIRESTORE_BASE}/projects/${projectId}/databases/(default)/documents:runAggregationQuery`, {
+		method: 'POST',
+		headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			structuredAggregationQuery: {
+				structuredQuery: { from: [{ collectionId }], ...(where ? { where } : {}) },
+				aggregations: [
+					{ alias: 'n', count: {} },
+					{ alias: 's', sum: { field: { fieldPath: sumField } } },
+				],
+			},
+		}),
+	});
+	if (!res.ok) throw new Error(`Firestore runAggregationQuery thất bại: ${res.status} ${await res.text()}`);
+	const rows = (await res.json()) as { result?: { aggregateFields?: Record<string, Record<string, string | number>> } }[];
+	const fields = rows[0]?.result?.aggregateFields ?? {};
+	const num = (v?: Record<string, string | number>) => Number(v?.integerValue ?? v?.doubleValue ?? 0);
+	return { count: num(fields.n), sum: num(fields.s) };
 }

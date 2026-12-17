@@ -8,6 +8,10 @@ enum Weekday { mon, tue, wed, thu, fri, sat, sun }
 class CourtEntity extends Equatable {
   final String id;
   final String ownerId;
+
+  /// Tên chủ sân, lưu kèm trong document sân (người chơi không có quyền đọc
+  /// `users` của người khác). Sân cũ chưa có field này -> chuỗi rỗng.
+  final String ownerName;
   final String name;
   final String address;
   final double latitude;
@@ -23,11 +27,21 @@ class CourtEntity extends Equatable {
   final bool isOutdoor;
   final bool isHidden;
   final Map<Weekday, DaySchedule> weeklySchedule;
+
+  /// Ngày nghỉ đặc biệt (`yyyy-MM-dd`) — sân đóng cả ngày dù lịch tuần đang
+  /// mở (lễ, sửa sân…). Chủ sân thêm/bớt ở màn "Giờ hoạt động".
+  final List<String> closedDates;
   final DateTime createdAt;
+
+  /// Điểm đánh giá trung bình + số lượt (gom từ `reviews`, bỏ đánh giá bị
+  /// ẩn) — không lưu trong document sân, tính lúc tải danh sách.
+  final double ratingAverage;
+  final int ratingCount;
 
   const CourtEntity({
     required this.id,
     required this.ownerId,
+    this.ownerName = '',
     required this.name,
     required this.address,
     required this.latitude,
@@ -39,13 +53,19 @@ class CourtEntity extends Equatable {
     required this.isOutdoor,
     required this.isHidden,
     required this.weeklySchedule,
+    this.closedDates = const [],
     required this.createdAt,
+    this.ratingAverage = 0,
+    this.ratingCount = 0,
   });
+
+  bool isClosedOn(String dateKey) => closedDates.contains(dateKey);
 
   CourtEntity copyWith({bool? isOutdoor, bool? isHidden}) {
     return CourtEntity(
       id: id,
       ownerId: ownerId,
+      ownerName: ownerName,
       name: name,
       address: address,
       latitude: latitude,
@@ -57,7 +77,10 @@ class CourtEntity extends Equatable {
       isOutdoor: isOutdoor ?? this.isOutdoor,
       isHidden: isHidden ?? this.isHidden,
       weeklySchedule: weeklySchedule,
+      closedDates: closedDates,
       createdAt: createdAt,
+      ratingAverage: ratingAverage,
+      ratingCount: ratingCount,
     );
   }
 
@@ -65,6 +88,7 @@ class CourtEntity extends Equatable {
   List<Object?> get props => [
     id,
     ownerId,
+    ownerName,
     name,
     address,
     latitude,
@@ -76,6 +100,9 @@ class CourtEntity extends Equatable {
     isOutdoor,
     isHidden,
     weeklySchedule,
+    closedDates,
     createdAt,
+    ratingAverage,
+    ratingCount,
   ];
 }
