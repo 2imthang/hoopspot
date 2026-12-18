@@ -121,7 +121,7 @@ class _OwnerBookingsView extends StatelessWidget {
     final loaded = state as OwnerBookingsLoaded;
     if (loaded.items.isEmpty) {
       return const EmptyState(
-        message: 'Chưa có booking nào',
+        message: 'Chưa có lượt đặt sân nào',
         icon: Icons.event_note_outlined,
       );
     }

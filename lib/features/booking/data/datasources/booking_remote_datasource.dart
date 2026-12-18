@@ -169,7 +169,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
       if (e.code == 'permission-denied') {
         throw const ServerException(message: 'Sân hiện không khả dụng');
       }
-      final message = firebaseErrorMessage(e, fallback: 'Không thể tạo booking');
+      final message = firebaseErrorMessage(e, fallback: 'Không thể tạo lượt đặt sân');
       if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
       throw ServerException(message: message);
     }
@@ -281,7 +281,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
           .map((doc) => BookingModel.fromFirestore(doc.id, doc.data()))
           .toList();
     } on FirebaseException catch (e) {
-      final message = firebaseErrorMessage(e, fallback: 'Không thể tải danh sách booking');
+      final message = firebaseErrorMessage(e, fallback: 'Không thể tải danh sách lượt đặt sân');
       if (isNetworkFirebaseError(e)) throw NetworkException(message: message);
       throw ServerException(message: message);
     }

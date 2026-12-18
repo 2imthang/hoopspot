@@ -31,22 +31,27 @@ function remember(ctx: ToolContext, docs: FirestoreDoc[]): Result[] {
 	return cards.map((c, i) => cardForModel(c, docs[i].fields));
 }
 
+/** Chữ thường + bỏ dấu tiếng Việt, để "Cau Giay" vẫn khớp "Cầu Giấy". */
+function fold(text: string): string {
+	return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().trim();
+}
+
 export async function searchCourts(ctx: ToolContext, args: Args): Promise<Result> {
-	const khuVuc = (args.khu_vuc as string | undefined)?.toLowerCase().trim();
+	const khuVuc = args.khu_vuc ? fold(args.khu_vuc as string) : undefined;
 	const min = args.gia_toi_thieu as number | undefined;
 	const max = args.gia_toi_da as number | undefined;
-	const wants = ((args.tien_ich as string[] | undefined) ?? []).map((t) => t.toLowerCase());
+	const wants = ((args.tien_ich as string[] | undefined) ?? []).map(fold);
 	const loai = args.loai_san as string | undefined;
 	let docs = (await visibleCourts(ctx)).filter((d) => {
 		const f = d.fields;
-		const text = `${f.name ?? ''} ${f.address ?? ''}`.toLowerCase();
+		const text = fold(`${f.name ?? ''} ${f.address ?? ''}`);
 		if (khuVuc && !text.includes(khuVuc)) return false;
 		const price = Number(f.pricePerSlot ?? 0);
 		if (min && price < min) return false;
 		if (max && price > max) return false;
 		if (loai === 'trong_nha' && f.isOutdoor === true) return false;
 		if (loai === 'ngoai_troi' && f.isOutdoor !== true) return false;
-		const have = ((f.amenities as string[] | undefined) ?? []).map((a) => a.toLowerCase());
+		const have = ((f.amenities as string[] | undefined) ?? []).map(fold);
 		// So khớp hai chiều: "nhà vệ sinh sạch sẽ" vẫn khớp tiện ích "Nhà vệ sinh".
 		return wants.every((w) => have.some((h) => h.includes(w) || w.includes(h)));
 	});

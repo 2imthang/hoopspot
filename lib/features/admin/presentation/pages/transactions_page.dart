@@ -125,7 +125,7 @@ class _SearchBox extends StatelessWidget {
     return TextField(
       onChanged: onChanged,
       decoration: InputDecoration(
-        hintText: 'Tìm theo mã booking / user...',
+        hintText: 'Tìm theo mã lượt đặt / tên người chơi...',
         prefixIcon: const Icon(Icons.search),
         filled: true,
         fillColor: theme.colorScheme.surfaceContainerHighest,

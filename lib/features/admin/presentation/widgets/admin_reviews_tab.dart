@@ -82,7 +82,7 @@ class _ReviewRow extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${review.userName} · Sân $courtName',
+                    '${review.userName} · ${courtName.startsWith('Sân') ? courtName : 'Sân $courtName'}',
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

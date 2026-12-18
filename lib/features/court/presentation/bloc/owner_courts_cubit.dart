@@ -83,7 +83,7 @@ class OwnerCourtsCubit extends Cubit<OwnerCourtsState> {
       emit(
         (state as OwnerCourtsLoaded).copyWith(
           busyCourtId: null,
-          message: 'Không thể xóa sân đang có booking đã xác nhận, xử lý các booking đó trước',
+          message: 'Không thể xóa sân đang có lượt đặt đã xác nhận, hãy xử lý các lượt đặt đó trước',
         ),
       );
       return;

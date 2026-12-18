@@ -31,7 +31,7 @@ class BookingRefundRemoteDataSourceImpl implements BookingRefundRemoteDataSource
         data: {'bookingId': bookingId},
       );
     } on DioException catch (e) {
-      final message = dioErrorMessage(e, fallback: 'Không thể hủy booking');
+      final message = dioErrorMessage(e, fallback: 'Không thể hủy lượt đặt sân');
       if (isNetworkDioError(e)) throw NetworkException(message: message);
       throw ServerException(message: message, statusCode: e.response?.statusCode);
     }

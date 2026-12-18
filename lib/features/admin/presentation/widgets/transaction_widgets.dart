@@ -107,7 +107,7 @@ void showTransactionDetail(
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
-            _DetailRow('Mã booking', booking.id, selectable: true),
+            _DetailRow('Mã lượt đặt', booking.id, selectable: true),
             _DetailRow('Người đặt', booking.userName),
             _DetailRow('Sân', item.courtName),
             _DetailRow('Ngày chơi', '${parts[2]}/${parts[1]}/${parts[0]}'),

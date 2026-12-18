@@ -97,10 +97,10 @@ class _HomeViewState extends State<_HomeView> {
     }
     // Chủ sân giữ 5 tab cho đỡ chật: "Yêu thích"/"Thông báo" ít dùng với
     // vai trò này nên chuyển vào trang Cá nhân (xem [_ownerProfileItems]).
-    // Nhãn "Booking" rút gọn — trang đích vẫn ghi đầy đủ "Đặt sân của
+    // Nhãn "Lượt đặt" rút gọn — trang đích vẫn ghi đầy đủ "Đặt sân của
     // khách" đúng mockup.
     if (_isOwner) {
-      return ['Trang chủ', 'Sân của tôi', 'Booking', 'Lịch sử', 'Cá nhân'];
+      return ['Trang chủ', 'Sân của tôi', 'Lượt đặt', 'Lịch sử', 'Cá nhân'];
     }
     return ['Trang chủ', 'Yêu thích', 'Lịch sử', 'Thông báo', 'Cá nhân'];
   }
@@ -238,7 +238,7 @@ class _HomeViewState extends State<_HomeView> {
         return _buildHomeBody(context);
       case 'Sân của tôi':
         return const OwnerCourtsPage();
-      case 'Booking':
+      case 'Lượt đặt':
         return OwnerBookingsPage(ownerId: widget.user.uid);
       case 'Tổng quan':
         return const AdminDashboardPage();
