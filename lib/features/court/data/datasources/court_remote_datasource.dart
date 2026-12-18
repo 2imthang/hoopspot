@@ -220,7 +220,14 @@ class CourtRemoteDataSourceImpl implements CourtRemoteDataSource {
       if (!doc.exists) {
         throw const ServerException(message: 'Không tìm thấy sân');
       }
-      return CourtModel.fromFirestore(doc.id, doc.data()!);
+      // Điểm/số đánh giá tính trên toàn bộ đánh giá của sân (giống Trang
+      // chủ), không phải trên 20 đánh giá mới nhất mà trang chi tiết tải.
+      final rating = (await CourtRatingAggregator(firestore).load([doc.id]))[doc.id];
+      return CourtModel.fromFirestore(doc.id, {
+        ...doc.data()!,
+        'ratingCount': rating?.count ?? 0,
+        'ratingAverage': rating?.average ?? 0.0,
+      });
     } on FirebaseException catch (e) {
       final message = firebaseErrorMessage(
         e,

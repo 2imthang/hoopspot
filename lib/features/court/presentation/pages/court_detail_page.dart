@@ -109,11 +109,11 @@ class _CourtDetailBody extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (state.reviews.isNotEmpty) ...[
+                        if (court.ratingCount > 0) ...[
                           Icon(Icons.star, size: 18, color: AppColors.ratingStarFg(context)),
                           const SizedBox(width: 2),
                           Text(
-                            '${state.averageRating.toStringAsFixed(1)} (${state.reviews.length})',
+                            '${court.ratingAverage.toStringAsFixed(1)} (${court.ratingCount})',
                             style: theme.textTheme.bodyMedium,
                           ),
                         ],

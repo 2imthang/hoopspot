@@ -17,11 +17,6 @@ class CourtDetailLoaded extends CourtDetailState {
 
   const CourtDetailLoaded(this.court, {this.reviews = const []});
 
-  double get averageRating {
-    if (reviews.isEmpty) return 0;
-    return reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
-  }
-
   @override
   List<Object?> get props => [court, reviews];
 }
