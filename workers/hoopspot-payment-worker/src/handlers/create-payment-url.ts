@@ -12,9 +12,10 @@ interface Env {
 
 // Không còn nhận `userId` từ body: danh tính người trả tiền lấy từ Firebase
 // ID Token (header Authorization), xem lib/firebase-auth.ts.
+// `returnUrl` app gửi lên (nếu có) bị bỏ qua: VNPay luôn chuyển người dùng về
+// trang /vnpay-return của chính Worker, tránh bị lợi dụng chuyển sang trang lạ.
 interface CreatePaymentUrlBody {
 	bookingIds: string[];
-	returnUrl: string;
 }
 
 function isValidBody(body: unknown): body is CreatePaymentUrlBody {
@@ -23,9 +24,7 @@ function isValidBody(body: unknown): body is CreatePaymentUrlBody {
 	return (
 		Array.isArray(b.bookingIds) &&
 		b.bookingIds.length > 0 &&
-		b.bookingIds.every((id) => typeof id === 'string') &&
-		typeof b.returnUrl === 'string' &&
-		b.returnUrl.length > 0
+		b.bookingIds.every((id) => typeof id === 'string')
 	);
 }
 
@@ -70,7 +69,7 @@ export async function handleCreatePaymentUrl(request: Request, env: Env): Promis
 	}
 
 	if (!isValidBody(body)) {
-		return Response.json({ error: 'Thiếu hoặc sai kiểu bookingIds/returnUrl' }, { status: 400 });
+		return Response.json({ error: 'Thiếu hoặc sai kiểu bookingIds' }, { status: 400 });
 	}
 	if (body.bookingIds.length > MAX_BOOKINGS_PER_PAYMENT || new Set(body.bookingIds).size !== body.bookingIds.length) {
 		return Response.json({ error: 'Danh sách booking không hợp lệ (trùng hoặc quá nhiều)' }, { status: 400 });
@@ -97,7 +96,7 @@ export async function handleCreatePaymentUrl(request: Request, env: Env): Promis
 		amount: validation.amount,
 		orderInfo: `Thanh toan ${body.bookingIds.length} ca san HoopSpot`,
 		txnRef,
-		returnUrl: body.returnUrl,
+		returnUrl: `${new URL(request.url).origin}/vnpay-return`,
 		tmnCode: env.VNP_TMN_CODE,
 		hashSecret: env.VNP_HASH_SECRET,
 		ipAddr: request.headers.get('CF-Connecting-IP') ?? '127.0.0.1',

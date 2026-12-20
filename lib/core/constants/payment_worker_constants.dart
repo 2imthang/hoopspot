@@ -20,10 +20,6 @@ class PaymentWorkerConstants {
   /// `handlers/rain-cancel.ts`).
   static String get rainCancelEndpoint => '$baseUrl/rain-cancel';
 
-  /// `vnp_ReturnUrl` — chỉ dùng để WebView nhận biết luồng VNPay đã kết
-  /// thúc, không đọc/tin nội dung trang này (xem ghi chú trong Worker).
-  static String get returnUrl => '$baseUrl/vnpay-return';
-
   /// Trợ lý ảo (Google Gemini API + Function Calling) — route riêng trên
   /// cùng Worker này, xem `workers/.../handlers/assistant-chat.ts`.
   static String get assistantChatEndpoint => '$baseUrl/assistant-chat';

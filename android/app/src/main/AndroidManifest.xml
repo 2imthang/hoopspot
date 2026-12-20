@@ -34,6 +34,17 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Nút "Mở lại app HoopSpot" trên trang VNPay quay về (Worker
+                 /vnpay-return) dùng link hoopspot://payment. Chỉ để đưa app lên
+                 lại; kết quả thanh toán vẫn đọc từ Firestore. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="hoopspot" android:host="payment"/>
+            </intent-filter>
+            <!-- Không để Flutter tự chuyển link thành route điều hướng. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

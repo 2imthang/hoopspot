@@ -6,10 +6,10 @@
  * - GET  /vnpay-ipn — TASK-021/022: VNPay tự gọi vào đây (server-to-server)
  *   để báo kết quả thanh toán thật. Đây là nguồn DUY NHẤT được tin để xác
  *   nhận `booking.status = confirmed` — không tin kết quả redirect từ app.
- * - GET  /vnpay-return — TASK-023: `vnp_ReturnUrl` mà WebView trong app load
- *   tới sau khi user nhập thẻ xong. Chỉ là 1 trang tĩnh để WebView NHẬN BIẾT
- *   luồng VNPay đã kết thúc — app không đọc/tin bất kỳ nội dung gì ở đây,
- *   trạng thái thật luôn lấy từ Firestore (đã được IPN cập nhật).
+ * - GET  /vnpay-return — TASK-023: `vnp_ReturnUrl` trình duyệt quay về sau khi
+ *   thanh toán. Kiểm tra chữ ký, báo kết quả + nút mở lại app; kết quả thất
+ *   bại hợp lệ thì hủy lượt đặt và nhả ca ngay. Thành công vẫn CHỈ được xác
+ *   nhận qua IPN (xem handlers/vnpay-return.ts).
  * - POST /refund — TASK-025: hủy 1 booking đã `confirmed`, áp rule "hủy ≥ 6
  *   tiếng trước giờ chơi mới hoàn tiền", rồi gọi VNPay Refund API thật.
  * - POST /rain-cancel — TASK-026: Owner đánh dấu hủy do mưa (chỉ sân ngoài
@@ -37,6 +37,7 @@ import { handleCreatePaymentUrl } from './handlers/create-payment-url';
 import { handleRainCancel } from './handlers/rain-cancel';
 import { handleRefund } from './handlers/refund';
 import { handleVnpayIpn } from './handlers/vnpay-ipn';
+import { handleVnpayReturn } from './handlers/vnpay-return';
 
 export default {
 	async fetch(request, env): Promise<Response> {
@@ -51,10 +52,7 @@ export default {
 		}
 
 		if (request.method === 'GET' && url.pathname === '/vnpay-return') {
-			return new Response(
-				'<!doctype html><html><body style="font-family:sans-serif;text-align:center;padding-top:40px">Đang xử lý kết quả thanh toán, quay lại app HoopSpot…</body></html>',
-				{ headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-			);
+			return handleVnpayReturn(url, env);
 		}
 
 		if (request.method === 'POST' && url.pathname === '/refund') {

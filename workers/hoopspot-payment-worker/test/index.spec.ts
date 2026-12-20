@@ -2,6 +2,8 @@ import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index';
 import { AuthError, verifyIdToken } from '../src/lib/firebase-auth';
+import { hmacSha512Hex } from '../src/vnpay';
+import { APP_RETURN_LINK } from '../src/handlers/vnpay-return';
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 
@@ -59,6 +61,27 @@ describe('GET /vnpay-ipn', () => {
 		const body = (await response.json()) as { RspCode: string; Message: string };
 		expect(body.RspCode).toBe('97');
 		expect(body.Message).toBe('Fail checksum');
+	});
+});
+
+describe('GET /vnpay-return', () => {
+	async function signedQuery(params: Record<string, string>): Promise<string> {
+		const qs = new URLSearchParams(Object.keys(params).sort().map((k) => [k, params[k]])).toString();
+		return `${qs}&vnp_SecureHash=${await hmacSha512Hex(env.VNP_HASH_SECRET, qs)}`;
+	}
+
+	it('không tin tham số khi chữ ký sai, vẫn có nút mở lại app', async () => {
+		const response = await call('/vnpay-return?vnp_TxnRef=FAKE&vnp_ResponseCode=00&vnp_SecureHash=deadbeef');
+		const html = await response.text();
+		expect(response.headers.get('Content-Type')).toContain('text/html');
+		expect(html).toContain('Không xác định được kết quả');
+		expect(html).toContain(APP_RETURN_LINK);
+	});
+
+	it('báo thành công khi VNPay ký đúng kết quả 00 (không tự xác nhận, chờ IPN)', async () => {
+		const query = await signedQuery({ vnp_Amount: '30000000', vnp_ResponseCode: '00', vnp_TransactionStatus: '00', vnp_TxnRef: 'ABC' });
+		const html = await (await call(`/vnpay-return?${query}`)).text();
+		expect(html).toContain('Thanh toán thành công');
 	});
 });
 

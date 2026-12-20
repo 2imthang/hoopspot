@@ -146,9 +146,10 @@ class _PaymentViewState extends State<_PaymentView> with WidgetsBindingObserver 
             return _MessageView(
               icon: Icons.hourglass_top,
               color: AppColors.warningFg(context),
-              title: 'Chưa có kết quả',
+              title: 'Chưa có kết quả thanh toán',
               message:
-                  'Chưa nhận được xác nhận từ VNPay. Kiểm tra lại trạng thái đặt sân trong ít phút nữa.',
+                  'Nếu bạn đã trả tiền thành công, lượt đặt sân sẽ được xác nhận trong ít phút (xem ở Lịch sử). '
+                  'Nếu chưa trả tiền hoặc VNPay báo lỗi, bạn không bị trừ tiền và ca sẽ tự được nhả khi hết thời gian giữ chỗ.',
               showBackButton: true,
             );
           },

@@ -25,7 +25,21 @@ export async function handleVnpayIpn(url: URL, env: Env): Promise<Response> {
 	if (!isValidSignature) {
 		return ipnResponse('97', 'Fail checksum');
 	}
+	const result = await applyVnpayResult(params, env);
+	return ipnResponse(result.rspCode, result.message);
+}
 
+export interface VnpayResult {
+	rspCode: string;
+	message: string;
+}
+
+/**
+ * Ghi kết quả giao dịch vào Firestore. Chỉ gọi SAU KHI đã kiểm tra chữ ký
+ * VNPay. Dùng chung cho IPN và cho trang quay về (vnpay-return.ts) — idempotent
+ * nhờ kiểm tra `payment.status !== 'pending'`, nên gọi từ hai nơi không bị ghi 2 lần.
+ */
+export async function applyVnpayResult(params: Record<string, string>, env: Env): Promise<VnpayResult> {
 	const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON) as ServiceAccount;
 	const accessToken = await getFirestoreAccessToken(serviceAccount);
 	const projectId = serviceAccount.project_id;
@@ -33,19 +47,19 @@ export async function handleVnpayIpn(url: URL, env: Env): Promise<Response> {
 	const txnRef = params['vnp_TxnRef'];
 	const payment = await getDocument(projectId, accessToken, `payments/${txnRef}`);
 	if (!payment) {
-		return ipnResponse('01', 'Order not found');
+		return { rspCode: '01', message: 'Order not found' };
 	}
 
 	// 2. Idempotency (TASK-022): VNPay có thể gọi IPN lặp lại cho cùng 1 giao
 	// dịch (mất mạng, timeout...). Nếu đơn đã xử lý rồi (khác 'pending') thì
 	// báo lại thành công luôn, KHÔNG ghi đè/confirm lần 2.
 	if (payment.status !== 'pending') {
-		return ipnResponse('02', 'Order already confirmed');
+		return { rspCode: '02', message: 'Order already confirmed' };
 	}
 
 	const receivedAmount = Number(params['vnp_Amount']) / 100;
 	if (receivedAmount !== payment.amount) {
-		return ipnResponse('04', 'Invalid amount');
+		return { rspCode: '04', message: 'Invalid amount' };
 	}
 
 	const isSuccess = params['vnp_ResponseCode'] === '00' && params['vnp_TransactionStatus'] === '00';
@@ -101,5 +115,5 @@ export async function handleVnpayIpn(url: URL, env: Env): Promise<Response> {
 		),
 	]);
 
-	return ipnResponse('00', 'Confirm Success');
+	return { rspCode: '00', message: 'Confirm Success' };
 }
