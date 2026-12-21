@@ -9,7 +9,7 @@ export const VNP_COMMAND = 'pay';
 export const VNP_CURR_CODE = 'VND';
 export const VNP_LOCALE = 'vn';
 export const VNP_ORDER_TYPE = 'other';
-export const VNPAY_PAYMENT_URL = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
+export const VNPAY_PAYMENT_URL = 'https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html';
 
 // Khớp với 10 phút giữ slot ở TASK-015 (`bookings.expiresAt`).
 export const PAYMENT_EXPIRE_MINUTES = 10;
