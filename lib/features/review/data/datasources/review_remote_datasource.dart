@@ -43,16 +43,25 @@ class ReviewRemoteDataSourceImpl implements ReviewRemoteDataSource {
     if (user == null) {
       throw const ServerException(message: 'Chưa đăng nhập');
     }
-    final review = ReviewModel(
-      id: bookingId,
-      courtId: courtId,
-      userId: user.uid,
-      userName: user.displayName ?? 'Người dùng ẩn danh',
-      rating: rating,
-      comment: comment,
-      createdAt: DateTime.now(),
-    );
     try {
+      // Tên lấy từ `users/{uid}` (giống lúc tạo booking) — `user.displayName`
+      // của Firebase Auth luôn rỗng với tài khoản đăng ký bằng email, khiến
+      // mọi đánh giá của họ hiện "Người dùng ẩn danh".
+      final userDoc = await firestore
+          .collection(FirestoreCollections.users)
+          .doc(user.uid)
+          .get();
+      final review = ReviewModel(
+        id: bookingId,
+        courtId: courtId,
+        userId: user.uid,
+        userName: userDoc.data()?['displayName'] as String? ??
+            user.displayName ??
+            'Người dùng ẩn danh',
+        rating: rating,
+        comment: comment,
+        createdAt: DateTime.now(),
+      );
       // `.set()` không `merge` — nếu doc đã tồn tại (đã đánh giá booking
       // này rồi), Firestore Rules coi đây là `update` và chặn lại (xem
       // `firestore.rules`).
