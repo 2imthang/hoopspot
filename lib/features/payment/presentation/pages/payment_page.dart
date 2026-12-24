@@ -4,18 +4,17 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../bloc/payment_cubit.dart';
+import '../widgets/payment_web_view.dart';
 
-/// TASK-023 — mở trang thanh toán VNPay bằng trình duyệt ngoài (Chrome) +
+/// TASK-023 — trang thanh toán VNPay hiện ngay trong app (WebView) +
 /// theo dõi trạng thái booking qua Firestore real-time (thay cho polling
 /// định kỳ, đơn giản hơn mà vẫn đúng yêu cầu "không phụ thuộc hoàn toàn vào
 /// deep link" của functional-spec).
 ///
-/// Trước đây dùng WebView nhúng (webview_flutter), nhưng phát hiện một số
-/// máy thật có "Android System WebView" không bắt tay SSL được với
-/// sandbox.vnpayment.vn (net_error -202, ERR_CERT_AUTHORITY_INVALID) dù
-/// Chrome thật trên cùng máy load domain đó bình thường — nên đổi sang mở
-/// thẳng bằng trình duyệt ngoài để tránh phụ thuộc vào WebView riêng của
-/// từng máy/hãng.
+/// Từng có máy thật mà "Android System WebView" không bắt tay SSL được với
+/// sandbox VNPay cũ (ERR_CERT_AUTHORITY_INVALID) dù Chrome trên cùng máy
+/// vẫn mở được — nên nếu WebView lỗi, app tự mở trang thanh toán bằng trình
+/// duyệt ngoài ([PaymentOpenInBrowser]) thay vì để user kẹt ở màn trắng.
 class PaymentPage extends StatelessWidget {
   final String userId;
   final List<String> bookingIds;
@@ -66,7 +65,7 @@ class _PaymentViewState extends State<_PaymentView> with WidgetsBindingObserver 
     }
   }
 
-  Future<void> _openBrowser(PaymentWebViewReady state) async {
+  Future<void> _openBrowser(PaymentOpenInBrowser state) async {
     final cubit = context.read<PaymentCubit>();
     try {
       final launched = await launchUrl(
@@ -90,10 +89,16 @@ class _PaymentViewState extends State<_PaymentView> with WidgetsBindingObserver 
       body: SafeArea(
         child: BlocConsumer<PaymentCubit, PaymentState>(
           listener: (context, state) {
-            if (state is PaymentWebViewReady) _openBrowser(state);
+            if (state is PaymentOpenInBrowser) _openBrowser(state);
           },
           builder: (context, state) {
-            if (state is PaymentLoading || state is PaymentWebViewReady) {
+            if (state is PaymentWebViewReady) {
+              return PaymentWebView(
+                paymentUrl: state.paymentUrl,
+                bookingIds: state.bookingIds,
+              );
+            }
+            if (state is PaymentLoading || state is PaymentOpenInBrowser) {
               return const Center(child: CircularProgressIndicator());
             }
             if (state is PaymentError) {

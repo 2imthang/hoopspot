@@ -21,12 +21,27 @@ class PaymentError extends PaymentState {
   List<Object?> get props => [message];
 }
 
-/// Có URL rồi — sắp mở trình duyệt ngoài (Chrome) cho user nhập thẻ.
+/// Có URL rồi — hiện trang VNPay ngay trong app (WebView) cho user nhập thẻ.
 class PaymentWebViewReady extends PaymentState {
   final String paymentUrl;
   final List<String> bookingIds;
 
   const PaymentWebViewReady({
+    required this.paymentUrl,
+    required this.bookingIds,
+  });
+
+  @override
+  List<Object?> get props => [paymentUrl, bookingIds];
+}
+
+/// WebView trong app không mở được trang VNPay — sắp mở bằng trình duyệt
+/// ngoài (Chrome) với cùng URL.
+class PaymentOpenInBrowser extends PaymentState {
+  final String paymentUrl;
+  final List<String> bookingIds;
+
+  const PaymentOpenInBrowser({
     required this.paymentUrl,
     required this.bookingIds,
   });

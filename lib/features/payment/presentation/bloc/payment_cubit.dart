@@ -42,6 +42,37 @@ class PaymentCubit extends Cubit<PaymentState> {
     );
   }
 
+  /// WebView trong app đã bắt đầu tải trang VNPay — theo dõi Firestore ngay
+  /// từ lúc này (IPN có thể tới trước khi user bấm gì trên trang kết quả),
+  /// màn vẫn giữ WebView ([PaymentWebViewReady]).
+  void watchInApp(List<String> bookingIds) {
+    _statusSubscription?.cancel();
+    _statusSubscription = watchBookingsStatusUseCase(
+      bookingIds,
+    ).listen(_handleBookingsUpdate);
+  }
+
+  /// Trang kết quả của Worker (`/vnpay-return`) đã tải xong trong WebView —
+  /// tương đương user quay lại app trong luồng trình duyệt ngoài.
+  void onReturnUrlReached() {
+    final current = state;
+    if (current is! PaymentWebViewReady) return;
+    _startChecking(current.bookingIds);
+  }
+
+  /// WebView của máy không mở được trang VNPay (VD lỗi chứng chỉ SSL trên
+  /// một số dòng máy) — chuyển sang trình duyệt ngoài, dùng lại URL cũ.
+  void fallbackToBrowser() {
+    final current = state;
+    if (current is! PaymentWebViewReady) return;
+    emit(
+      PaymentOpenInBrowser(
+        paymentUrl: current.paymentUrl,
+        bookingIds: current.bookingIds,
+      ),
+    );
+  }
+
   /// Gọi ngay sau khi mở trình duyệt ngoài (Chrome) — bắt đầu theo dõi
   /// Firestore thật ngay từ lúc này (không chờ user quay lại app), vì IPN
   /// có thể tới bất cứ lúc nào phía server, độc lập với việc app có đang ở
@@ -62,7 +93,11 @@ class PaymentCubit extends Cubit<PaymentState> {
     final current = state;
     if (current is! PaymentWaitingInBrowser) return;
 
-    emit(PaymentChecking(current.bookingIds));
+    _startChecking(current.bookingIds);
+  }
+
+  void _startChecking(List<String> bookingIds) {
+    emit(PaymentChecking(bookingIds));
 
     _timeoutTimer?.cancel();
     _timeoutTimer = Timer(_statusCheckTimeout, () {
@@ -82,7 +117,11 @@ class PaymentCubit extends Cubit<PaymentState> {
 
   void _handleBookingsUpdate(List<BookingEntity> bookings) {
     if (bookings.isEmpty) return;
-    if (state is! PaymentChecking && state is! PaymentWaitingInBrowser) return;
+    if (state is! PaymentChecking &&
+        state is! PaymentWaitingInBrowser &&
+        state is! PaymentWebViewReady) {
+      return;
+    }
 
     final anyCancelled = bookings.any(
       (b) => b.status == BookingStatus.cancelled,

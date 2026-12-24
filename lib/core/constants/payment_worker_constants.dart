@@ -12,6 +12,10 @@ class PaymentWorkerConstants {
 
   static String get createPaymentUrlEndpoint => '$baseUrl/create-payment-url';
 
+  /// Trang kết quả VNPay chuyển về sau khi thanh toán (`vnp_ReturnUrl`) —
+  /// WebView thanh toán nhận ra trang này để chuyển sang màn xác nhận.
+  static String get vnpayReturnUrl => '$baseUrl/vnpay-return';
+
   /// TASK-027 — user tự hủy booking đã `confirmed` (áp rule ≥6 tiếng, xem
   /// Worker `handlers/refund.ts`).
   static String get refundEndpoint => '$baseUrl/refund';
