@@ -4,7 +4,7 @@ import '../../domain/admin_dashboard_stats.dart';
 import '../../domain/usecases/get_all_courts_usecase.dart';
 import '../../domain/usecases/get_all_transactions_usecase.dart';
 import '../../domain/usecases/get_manageable_users_usecase.dart';
-import '../../domain/usecases/watch_pending_owners_usecase.dart';
+import '../../domain/usecases/count_pending_owners_usecase.dart';
 
 sealed class AdminDashboardState {
   const AdminDashboardState();
@@ -29,13 +29,13 @@ class AdminDashboardLoaded extends AdminDashboardState {
 /// Tab "Tổng quan" của Quản trị viên.
 class AdminDashboardCubit extends Cubit<AdminDashboardState> {
   final GetManageableUsersUseCase getManageableUsersUseCase;
-  final WatchPendingOwnersUseCase watchPendingOwnersUseCase;
+  final CountPendingOwnersUseCase countPendingOwnersUseCase;
   final GetAllCourtsUseCase getAllCourtsUseCase;
   final GetAllTransactionsUseCase getAllTransactionsUseCase;
 
   AdminDashboardCubit({
     required this.getManageableUsersUseCase,
-    required this.watchPendingOwnersUseCase,
+    required this.countPendingOwnersUseCase,
     required this.getAllCourtsUseCase,
     required this.getAllTransactionsUseCase,
   }) : super(const AdminDashboardLoading());
@@ -46,8 +46,8 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
       final users = await getManageableUsersUseCase(const NoParams());
       final courts = await getAllCourtsUseCase(const NoParams());
       final bookings = await getAllTransactionsUseCase(const NoParams());
-      final pending = await watchPendingOwnersUseCase().first;
-      final failure = [users, courts, bookings].map((r) => r.fold((f) => f, (_) => null)).nonNulls;
+      final pending = await countPendingOwnersUseCase(const NoParams());
+      final failure = [users, courts, bookings, pending].map((r) => r.fold((f) => f, (_) => null)).nonNulls;
       if (failure.isNotEmpty) {
         emit(AdminDashboardError(failure.first.message));
         return;
@@ -56,7 +56,7 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
         AdminDashboardLoaded(
           AdminDashboardStats.compute(
             users: users.getOrElse(() => const []),
-            pendingOwners: pending.length,
+            pendingOwners: pending.getOrElse(() => 0),
             courts: courts.getOrElse(() => const []),
             bookings: bookings.getOrElse(() => const []),
           ),

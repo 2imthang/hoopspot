@@ -198,6 +198,15 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, int>> countPendingOwners() async {
+    try {
+      return Right(await remoteDataSource.countPendingOwners());
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<UserEntity>>> getManageableUsers() async {
     try {
       final users = await remoteDataSource.getManageableUsers();

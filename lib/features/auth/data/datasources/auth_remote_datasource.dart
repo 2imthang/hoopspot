@@ -45,6 +45,8 @@ abstract class AuthRemoteDataSource {
 
   Stream<List<UserModel>> watchPendingOwners();
 
+  Future<int> countPendingOwners();
+
   Future<void> approveOwner(String uid);
 
   Future<void> rejectOwner({required String uid, required String reason});
@@ -253,6 +255,25 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               .map((doc) => UserModel.fromFirestore(doc.id, doc.data()))
               .toList(),
         );
+  }
+
+  /// Đếm 1 lần trên máy chủ cho trang Tổng quan. Không dùng
+  /// `watchPendingOwners().first`: kết quả đầu tiên của listener thường lấy
+  /// từ bộ nhớ đệm trên máy (có thể rỗng), làm Tổng quan báo 0 dù vẫn còn
+  /// Chủ sân chờ duyệt.
+  @override
+  Future<int> countPendingOwners() async {
+    try {
+      final snapshot = await firestore
+          .collection(FirestoreCollections.users)
+          .where('role', isEqualTo: UserRole.owner.name)
+          .where('status', isEqualTo: UserStatus.pending.name)
+          .count()
+          .get();
+      return snapshot.count ?? 0;
+    } on FirebaseException catch (e) {
+      throw ServerException(message: e.message ?? 'Không thể đếm Chủ sân chờ duyệt');
+    }
   }
 
   @override

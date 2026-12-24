@@ -55,6 +55,9 @@ abstract class AuthRepository {
   /// Admin (TASK-033) — mọi tài khoản Owner đang chờ duyệt, realtime.
   Stream<List<UserEntity>> watchPendingOwners();
 
+  /// Số Chủ sân đang chờ duyệt, đọc thẳng từ máy chủ (trang Tổng quan Admin).
+  Future<Either<Failure, int>> countPendingOwners();
+
   Future<Either<Failure, void>> approveOwner(String uid);
 
   Future<Either<Failure, void>> rejectOwner({

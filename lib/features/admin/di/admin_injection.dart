@@ -8,6 +8,7 @@ import '../domain/usecases/manage_reviews_usecases.dart';
 import '../domain/usecases/reject_owner_usecase.dart';
 import '../domain/usecases/set_court_hidden_usecase.dart';
 import '../domain/usecases/set_user_locked_usecase.dart';
+import '../domain/usecases/count_pending_owners_usecase.dart';
 import '../domain/usecases/watch_pending_owners_usecase.dart';
 import '../presentation/bloc/admin_dashboard_cubit.dart';
 import '../presentation/bloc/manage_courts_cubit.dart';
@@ -23,6 +24,7 @@ import '../presentation/bloc/transactions_cubit.dart';
 /// đó, không cần datasource/repository riêng.
 void initAdminDependencies() {
   sl.registerLazySingleton(() => WatchPendingOwnersUseCase(sl()));
+  sl.registerLazySingleton(() => CountPendingOwnersUseCase(sl()));
   sl.registerLazySingleton(() => ApproveOwnerUseCase(sl()));
   sl.registerLazySingleton(() => RejectOwnerUseCase(sl()));
   sl.registerLazySingleton(() => GetManageableUsersUseCase(sl()));
@@ -35,7 +37,7 @@ void initAdminDependencies() {
   sl.registerFactory(
     () => AdminDashboardCubit(
       getManageableUsersUseCase: sl(),
-      watchPendingOwnersUseCase: sl(),
+      countPendingOwnersUseCase: sl(),
       getAllCourtsUseCase: sl(),
       getAllTransactionsUseCase: sl(),
     ),
