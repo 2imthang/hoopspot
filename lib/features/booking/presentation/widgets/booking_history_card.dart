@@ -4,6 +4,7 @@ import '../../domain/entities/booking_display_status.dart';
 import '../bloc/booking_history_cubit.dart';
 import '../pages/booking_detail_page.dart';
 import 'booking_status_badge.dart';
+import '../../../../core/utils/court_label.dart';
 
 /// 1 thẻ trong tab "Lịch sử" — chạm để mở chi tiết thanh toán/hoàn tiền.
 class BookingHistoryCard extends StatelessWidget {
@@ -53,7 +54,7 @@ class BookingHistoryCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Sân ${item.courtName}',
+                      courtLabel(item.courtName),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),

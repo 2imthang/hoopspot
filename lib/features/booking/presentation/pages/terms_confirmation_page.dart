@@ -4,6 +4,7 @@ import '../../../court/domain/entities/court_entity.dart';
 import '../../../payment/presentation/pages/payment_page.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../widgets/hold_countdown_banner.dart';
+import '../../../../core/utils/court_label.dart';
 
 /// TASK-024 — chặn giữa lúc giữ slot xong (TASK-018) và màn Thanh toán
 /// (TASK-023): user phải đọc chính sách hủy/hoàn tiền + thời gian giữ slot,
@@ -118,7 +119,7 @@ class _BookingSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Sân ${court.name}',
+            courtLabel(court.name),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),

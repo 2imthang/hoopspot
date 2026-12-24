@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+import '../utils/court_label.dart';
 
 /// TASK-030 — nhắc lịch trước giờ chơi qua local notification
 /// (functional-spec 4.9). Bọc [FlutterLocalNotificationsPlugin] thành 1
@@ -56,13 +57,13 @@ class NotificationService {
     await _scheduleIfFuture(
       id: idOneHour,
       title: 'Nhắc lịch chơi bóng rổ',
-      body: 'Sân $courtName trong 1 giờ nữa',
+      body: '${courtLabel(courtName)} trong 1 giờ nữa',
       triggerUtc: playStartUtc.subtract(const Duration(hours: 1)),
     );
     await _scheduleIfFuture(
       id: idFifteenMin,
       title: 'Nhắc lịch chơi bóng rổ',
-      body: 'Sân $courtName trong 15 phút nữa',
+      body: '${courtLabel(courtName)} trong 15 phút nữa',
       triggerUtc: playStartUtc.subtract(const Duration(minutes: 15)),
     );
   }

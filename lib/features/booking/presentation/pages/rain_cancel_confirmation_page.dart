@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../../domain/usecases/rain_cancel_booking_usecase.dart';
+import '../../../../core/utils/court_label.dart';
 
 /// TASK-032 — khớp mockup `docs/screens/mark rain cancellation.png`.
 class RainCancelConfirmationPage extends StatefulWidget {
@@ -75,7 +76,7 @@ class _RainCancelConfirmationPageState extends State<RainCancelConfirmationPage>
                       children: [
                         Expanded(
                           child: Text(
-                            'Sân ${widget.courtName}',
+                            courtLabel(widget.courtName),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),

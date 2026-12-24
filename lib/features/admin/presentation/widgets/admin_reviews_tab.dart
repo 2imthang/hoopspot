@@ -6,6 +6,7 @@ import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../review/domain/entities/review_entity.dart';
 import '../bloc/manage_reviews_cubit.dart';
+import '../../../../core/utils/court_label.dart';
 
 /// Tab "Đánh giá" ở màn Quản lý của Quản trị viên — ẩn đánh giá không phù
 /// hợp (ngôn từ xấu, spam). Đánh giá bị ẩn không hiện ở trang sân và không
@@ -82,7 +83,7 @@ class _ReviewRow extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${review.userName} · ${courtName.startsWith('Sân') ? courtName : 'Sân $courtName'}',
+                    '${review.userName} · ${courtLabel(courtName)}',
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

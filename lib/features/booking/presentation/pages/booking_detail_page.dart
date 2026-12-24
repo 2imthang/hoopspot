@@ -4,6 +4,7 @@ import '../../../../core/utils/date_key.dart';
 import '../../domain/entities/booking_display_status.dart';
 import '../../domain/entities/booking_entity.dart';
 import '../widgets/booking_status_badge.dart';
+import '../../../../core/utils/court_label.dart';
 
 /// Chi tiết 1 lượt đặt sân: thông tin ca, thanh toán VNPay và hoàn tiền —
 /// người chơi tự tra được mã giao dịch khi cần hỏi hỗ trợ.
@@ -29,7 +30,7 @@ class BookingDetailPage extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Sân $courtName',
+                  courtLabel(courtName),
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),

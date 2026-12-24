@@ -3,6 +3,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/comment_filter.dart';
 import '../../domain/usecases/create_review_usecase.dart';
+import '../../../../core/utils/court_label.dart';
 
 /// TASK-029 — khớp mockup `docs/screens/white review.png`. Chỉ mở được từ
 /// Booking History, cho đúng 1 booking `confirmed` đã qua giờ chơi và chưa
@@ -89,7 +90,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Sân ${widget.courtName}',
+                courtLabel(widget.courtName),
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(
