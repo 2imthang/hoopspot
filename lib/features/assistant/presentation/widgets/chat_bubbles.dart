@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/services/user_position.dart';
 import '../../../../core/utils/date_key.dart';
 import '../../../court/presentation/pages/court_detail_page.dart';
 import '../../domain/entities/assistant_court_card.dart';
@@ -135,7 +136,7 @@ class CourtCardStrip extends StatelessWidget {
                             Text(' ${c.ratingAverage.toStringAsFixed(1)}  ', style: theme.textTheme.bodySmall),
                           ],
                           Text(c.isOutdoor ? 'Ngoài trời' : 'Trong nhà', style: theme.textTheme.bodySmall),
-                          if (c.distanceKm != null) Text(' · ${c.distanceKm} km', style: theme.textTheme.bodySmall),
+                          if (c.distanceKm != null) Text(' · ${UserPosition.format(c.distanceKm!)}', style: theme.textTheme.bodySmall),
                         ],
                       ),
                     ],
