@@ -40,6 +40,9 @@ export interface RefundResult {
 	vnpTransactionNo?: string;
 }
 
+/** Phải ngắn hơn thời gian chờ của app (15 giây, ApiConstants.receiveTimeout). */
+export const VNPAY_REFUND_TIMEOUT_MS = 8_000;
+
 export async function callVnpayRefund(input: RefundInput): Promise<RefundResult> {
 	const requestId = crypto.randomUUID().replace(/-/g, '').slice(0, 20).toUpperCase();
 	const now = new Date();
@@ -82,14 +85,29 @@ export async function callVnpayRefund(input: RefundInput): Promise<RefundResult>
 
 	const secureHash = await hmacSha512Hex(input.hashSecret, signData);
 
-	const response = await fetch(VNPAY_REFUND_URL, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
-		},
-		body: JSON.stringify({ ...body, vnp_SecureHash: secureHash }),
-	});
+	let response: Response;
+	try {
+		response = await fetch(VNPAY_REFUND_URL, {
+			signal: AbortSignal.timeout(VNPAY_REFUND_TIMEOUT_MS),
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+			},
+			body: JSON.stringify({ ...body, vnp_SecureHash: secureHash }),
+		});
+	} catch (e) {
+		// VNPay không phản hồi (treo/timeout/không kết nối được): coi như hoàn
+		// tiền thất bại để Worker kịp ghi `refund_failed` và trả lời app trước
+		// khi app hết thời gian chờ 15 giây. Không có timeout này, app ngắt kết
+		// nối trước, Cloudflare hủy luôn request nên không ghi được gì.
+		const timedOut = e instanceof Error && e.name === 'TimeoutError';
+		return {
+			success: false,
+			responseCode: timedOut ? 'timeout' : 'network_error',
+			message: timedOut ? 'VNPay không phản hồi' : 'Không kết nối được tới VNPay',
+		};
+	}
 
 	if (!response.ok) {
 		const text = await response.text();

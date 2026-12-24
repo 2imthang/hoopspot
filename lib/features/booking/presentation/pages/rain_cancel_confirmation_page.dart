@@ -174,7 +174,7 @@ class _RainCancelConfirmationPageState extends State<RainCancelConfirmationPage>
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Xác nhận hủy do mưa'),
+                          : const Text('Xác nhận hủy'),
                     ),
                   ),
                 ],
