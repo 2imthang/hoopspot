@@ -168,6 +168,21 @@ class _CourtDetailBody extends StatelessWidget {
                     CourtInfoSection(court: court),
                     const SizedBox(height: 20),
                     Text(
+                      'Vị trí',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _MapPreview(court: court),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => _openDirections(context),
+                      icon: const Icon(Icons.directions_outlined),
+                      label: const Text('Chỉ đường'),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
                       'Đánh giá',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -187,21 +202,6 @@ class _CourtDetailBody extends StatelessWidget {
                             .map((review) => _ReviewCard(review: review))
                             .toList(),
                       ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Vị trí',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _MapPreview(court: court),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => _openDirections(context),
-                      icon: const Icon(Icons.directions_outlined),
-                      label: const Text('Chỉ đường'),
-                    ),
                   ],
                 ),
               ),
