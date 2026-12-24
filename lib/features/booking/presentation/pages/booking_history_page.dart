@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/layout_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../widgets/booking_history_card.dart';
+import '../widgets/cancel_booking_dialog.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/skeleton.dart';
@@ -102,9 +103,15 @@ class _BookingHistoryView extends StatelessWidget {
         return BookingHistoryCard(
           item: item,
           cancelling: loaded.cancellingBookingId == item.booking.id,
-          onCancel: () => context.read<BookingHistoryCubit>().cancelBooking(
-            item.booking.id,
-          ),
+          onCancel: () async {
+            final cubit = context.read<BookingHistoryCubit>();
+            final confirmed = await confirmCancelBooking(
+              context,
+              booking: item.booking,
+              courtName: item.courtName,
+            );
+            if (confirmed) await cubit.cancelBooking(item.booking.id);
+          },
           onResumePayment: () => _resumePayment(context, item, loaded.items),
           onWriteReview: () async {
             final cubit = context.read<BookingHistoryCubit>();
@@ -191,4 +198,3 @@ class _FilterRow extends StatelessWidget {
     );
   }
 }
-

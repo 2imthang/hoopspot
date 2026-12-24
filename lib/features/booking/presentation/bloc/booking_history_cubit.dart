@@ -43,7 +43,8 @@ class BookingHistoryCubit extends Cubit<BookingHistoryState> {
     _subscription?.cancel();
     _subscription = watchMyBookingsUseCase(userId).listen(
       _onBookingsUpdate,
-      onError: (_) => emit(const BookingHistoryError('Không thể tải lịch sử đặt sân')),
+      onError: (_) =>
+          emit(const BookingHistoryError('Không thể tải lịch sử đặt sân')),
     );
   }
 
@@ -108,7 +109,12 @@ class BookingHistoryCubit extends Cubit<BookingHistoryState> {
       // sẽ tự đẩy `status`/`refundStatus` mới khi Worker ghi xong.
       (_) {
         if (state is BookingHistoryLoaded) {
-          emit((state as BookingHistoryLoaded).copyWith(cancellingBookingId: null));
+          emit(
+            (state as BookingHistoryLoaded).copyWith(
+              cancellingBookingId: null,
+              message: 'Đã hủy lượt đặt sân',
+            ),
+          );
         }
       },
     );
