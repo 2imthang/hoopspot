@@ -109,7 +109,7 @@ export async function executeRefund(params: ExecuteRefundParams): Promise<Respon
 			buildWrite(params.projectId, `bookings/${params.bookingId}`, { refundStatus: 'refund_failed' }, ['refundStatus']),
 		]);
 		return Response.json(
-			{ error: `VNPay từ chối hoàn tiền: ${refund.message} (${refund.responseCode})`, refundStatus: 'refund_failed' },
+			{ error: `Chưa hoàn tiền được: ${refund.message} (${refund.responseCode})`, refundStatus: 'refund_failed' },
 			{ status: 502 },
 		);
 	}
