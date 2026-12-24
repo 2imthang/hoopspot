@@ -106,6 +106,26 @@ class NotificationService {
     await _plugin.cancel(id: idFifteenMin);
   }
 
+  /// Hủy 1 thông báo theo ID — dùng để dọn nhắc lịch "mồ côi" (booking
+  /// không còn tồn tại hoặc thuộc tài khoản khác).
+  Future<void> cancelById(int id) async {
+    if (!_initialized) await init();
+    await _plugin.cancel(id: id);
+  }
+
+  /// Hủy toàn bộ nhắc lịch — gọi khi đăng xuất, để tài khoản đăng nhập sau
+  /// trên cùng máy không nhận nhắc lịch của người trước.
+  Future<void> cancelAllReminders() async {
+    if (!_initialized) await init();
+    await _plugin.cancelAll();
+  }
+
+  /// 2 ID nhắc lịch của 1 booking — để biết ID nào còn hợp lệ khi dọn.
+  Set<int> reminderIdsFor(String bookingId) {
+    final (idOneHour, idFifteenMin) = _idsFor(bookingId);
+    return {idOneHour, idFifteenMin};
+  }
+
   Future<List<PendingNotificationRequest>> pendingNotifications() async {
     if (!_initialized) await init();
     return _plugin.pendingNotificationRequests();

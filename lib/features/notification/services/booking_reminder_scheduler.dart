@@ -43,8 +43,15 @@ class BookingReminderScheduler {
     _subscription = null;
   }
 
+  /// Đăng xuất: dừng nghe và gỡ mọi nhắc lịch đang chờ trên máy.
+  Future<void> clear() async {
+    stop();
+    await notificationService.cancelAllReminders();
+  }
+
   Future<void> _reconcile(List<BookingEntity> bookings) async {
     final pendingIds = await notificationService.pendingNotificationIds();
+    final keepIds = <int>{};
 
     for (final booking in bookings) {
       final hasScheduled = notificationService.hasScheduledReminder(
@@ -61,6 +68,7 @@ class BookingReminderScheduler {
       // trước) treo "đang chờ" mãi mãi trong tab Thông báo, vì trạng thái
       // `confirmed` không bao giờ tự đổi chỉ vì thời gian trôi qua.
       if (booking.status == BookingStatus.confirmed && !alreadyPlayed) {
+        keepIds.addAll(notificationService.reminderIdsFor(booking.id));
         if (hasScheduled) continue;
         final courtName = await _resolveCourtName(booking.courtId);
         await notificationService.scheduleBookingReminders(
@@ -71,6 +79,14 @@ class BookingReminderScheduler {
       } else if (hasScheduled) {
         await notificationService.cancelBookingReminders(booking.id);
       }
+    }
+
+    // Nhắc lịch "mồ côi": booking không còn trong danh sách (đã bị xóa) hoặc
+    // của tài khoản đăng nhập trước đó trên cùng máy — vòng lặp trên không
+    // bao giờ gặp lại chúng nên phải dọn riêng. App chỉ lên lịch thông báo
+    // nhắc lịch, nên mọi ID ngoài `keepIds` đều là thừa.
+    for (final id in pendingIds.difference(keepIds)) {
+      await notificationService.cancelById(id);
     }
   }
 

@@ -176,7 +176,7 @@ class _HomeViewState extends State<_HomeView> {
     // Không xóa để lẫn dữ liệu yêu thích nếu 1 phiên app đăng nhập tài
     // khoản khác sau đó.
     await sl<FavoriteCubit>().setUser(null);
-    sl<BookingReminderScheduler>().stop();
+    await sl<BookingReminderScheduler>().clear();
     if (!context.mounted) return;
     Navigator.of(
       context,
